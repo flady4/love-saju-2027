@@ -622,6 +622,7 @@ a{color:var(--crim3)}
   position:fixed; z-index:120; left:50%; bottom:calc(86px + var(--safe-b)); transform:translate(-50%, 16px);
   max-width:calc(100% - 40px); padding:10px 16px; border-radius:20px;
   background:rgba(245,235,224,.95); color:#1a1214; font-size:12.5px; font-weight:700;
+  word-break:keep-all;
   opacity:0; pointer-events:none; transition:all .25s ease; text-align:center;
 }
 .toast.on{opacity:1; transform:translate(-50%, 0)}
