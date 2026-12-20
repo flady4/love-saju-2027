@@ -10,10 +10,9 @@
    ------------------------------------------------------------
    · price / originalPrice / discount : 화면에 표시되는 복채 금액(원) — 12월 한정 특가 1,900원 (정가 3,900원, -2,000원)
    · promoLabel / promoPeriod : 12월 한정 특가 배지·기간 안내 문구 (1월 이후 정가 복귀 시 함께 수정)
-   · links.openchat : 카카오톡 오픈채팅 링크 (예: https://open.kakao.com/o/xxxx)
-   · links.gumroad  : 검로드(Gumroad) 상품 링크
-   · links.bank     : 계좌이체 정보 {bank, account, holder}
-   링크를 채우면 결제 모달의 해당 버튼이 즉시 활성화됩니다.
+   · links.bank        : 계좌이체 정보 {bank, account, holder} — 화면 표시용 (복사 시 하이픈 제거)
+   · links.instagramDm : 입금 확인 DM을 받는 인스타그램 주소
+   · unlockCodes       : 입금 확인 후 DM으로 보내는 열람코드 목록 (공백 제거·대소문자 무시 비교)
    ============================================================ */
 const PAYMENT_CONFIG = {
   price: 1900,
@@ -23,10 +22,10 @@ const PAYMENT_CONFIG = {
   promoPeriod: '12월 31일까지만 1,900원 · 1월 1일부터 정가 3,900원',
   productName: '연애사주 2027 정미년 · 도화 신녀 홍연 [전체 10장]',
   links: {
-    openchat: '',   // 예: 'https://open.kakao.com/o/xxxxxxxx'
-    gumroad: '',    // 예: 'https://<스토어>.gumroad.com/l/love-saju-2027'
-    bank: { bank: '', account: '', holder: '' } // 예: {bank:'카카오뱅크', account:'3333-00-0000000', holder:'예금주'}
-  }
+    bank: { bank: 'KB국민은행', account: '097602-04-194109', holder: '김수현' },
+    instagramDm: 'https://www.instagram.com/somethingnews1110/'
+  },
+  unlockCodes: ['HONGYEON27']
 };
 
 /* ============================================================
@@ -665,7 +664,14 @@ const LS = {
 const form = { name:'', date:'', time:'12:00', noTime:false, gender:'F', cal:'solar', leap:false, status:'solo' };
 const state = { saju:null, p:null, cal:null, unlock:null, selMonth:0 };
 
-function isUnlocked(){ return !!(state.unlock && (state.unlock.mode === 'preview' || state.unlock.mode === 'paid')); }
+function isUnlocked(){ return !!(state.unlock && state.unlock.mode === 'paid'); }
+function normalizeUnlockCode(s){ return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
+function checkUnlockCode(input){
+  const v = normalizeUnlockCode(input);
+  if(!v) return false;
+  const codes = (PAYMENT_CONFIG.unlockCodes || []).map(normalizeUnlockCode);
+  return codes.indexOf(v) >= 0;
+}
 function displayName(){ return form.name ? esc(form.name) : '당신'; }
 function plainName(){ return form.name || '당신'; }
 
@@ -1023,14 +1029,10 @@ function renderChart(p){
     `</div>`;
 }
 
-function renderPreviewNote(){
-  const el = $('previewNote');
+function renderUnlockNote(){
+  const el = $('unlockNote');
   if(!el) return;
-  if(state.unlock && state.unlock.mode === 'preview'){
-    el.innerHTML = `<span>🔓 검수용 미리보기 모드 — 전체 10장이 열려 있어요.</span><button type="button" id="previewOffBtn">미리보기 끄기</button>`;
-    el.classList.remove('hide');
-    const b = $('previewOffBtn'); if(b) b.addEventListener('click', togglePreview);
-  } else if(state.unlock && state.unlock.mode === 'paid'){
+  if(state.unlock && state.unlock.mode === 'paid'){
     el.innerHTML = `<span>✨ 복채 확인 완료 — 전체 10장이 열려 있어요.</span>`;
     el.classList.remove('hide');
   } else {
@@ -1119,7 +1121,7 @@ function chapter1Html(p){
         <p>${yearSummary(p)}</p>
         <p>${yearRelText(p)} ${sam27Text(p)}</p>
         <div class="hbox"><div class="ht">지금 ‘${STATUS_SHORT[p.status] || '솔로'}’인 너에게</div><p>${statusAdvice(p, state.cal)}</p></div>
-        <div class="hbox"><div class="ht">2027 인연의 문 미리보기</div><p>인연이 들어오는 달은 <b>${prevTop}</b>, 조심할 달은 <b>${prevWarn}</b>이야. 달마다 어떤 인연이 들어오고 무엇을 해야 하는지는 <b>2장</b>에서 달력으로 전부 펼쳐줄게.</p></div>
+        <div class="hbox"><div class="ht">2027 인연의 문 한눈에 보기</div><p>인연이 들어오는 달은 <b>${prevTop}</b>, 조심할 달은 <b>${prevWarn}</b>이야. 달마다 어떤 인연이 들어오고 무엇을 해야 하는지는 <b>2장</b>에서 달력으로 전부 펼쳐줄게.</p></div>
         <div class="quote">“${nm}, 1장은 여기까지야. 다음 장부터는 네 붉은 실이 실제로 움직이는 달을 하나씩 짚어줄게.” — 홍연</div>
       </div>
     </div>
@@ -1175,7 +1177,7 @@ function unlockCtaHtml(p){
     <div class="uc-price"><s>${won(PAYMENT_CONFIG.originalPrice)}</s><strong>${won(PAYMENT_CONFIG.price)}</strong><em>-${won(PAYMENT_CONFIG.discount)}</em></div>
     <p class="uc-promo">${esc(PAYMENT_CONFIG.promoLabel)} · ${esc(PAYMENT_CONFIG.promoPeriod)}</p>
     <button class="btn primary js-pay" data-pay type="button">전체 10장 열기 · ${won(PAYMENT_CONFIG.price)}</button>
-    <p class="uc-note">정식 결제 연결 전 — 결제 모달의 ‘검수용 미리보기’로도 전체 10장을 열어볼 수 있어요.</p>
+    <p class="uc-note">계좌이체 후 인스타 DM으로 받은 열람코드를 입력하면 전체 10장이 바로 열려요.</p>
   </div>`;
 }
 
@@ -1700,12 +1702,11 @@ function renderResult(scroll){
   $('resultSec').classList.remove('hide');
   renderHead(p);
   renderChart(p);
-  renderPreviewNote();
+  renderUnlockNote();
   $('chapter1').innerHTML = chapter1Html(p);
   renderChaptersWrap(p);
   updateBottomBar();
   updateTopBtn();
-  updatePreviewChip();
   if(scroll){
     const el = $('resultSec');
     if(el && el.scrollIntoView) setTimeout(() => { try{ el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }, 60);
@@ -1713,7 +1714,7 @@ function renderResult(scroll){
 }
 
 /* ============================================================
-   14. 결제 · 미리보기 모달
+   14. 결제 · 열람코드 모달
    ============================================================ */
 function openPayModal(){
   renderPayModal();
@@ -1726,34 +1727,53 @@ function closePay(){
   $('payModal').classList.remove('on');
   try{ document.body.classList.remove('lock-scroll'); }catch(e){}
 }
-function copyText(txt){
+function digitsOnly(s){ return String(s == null ? '' : s).replace(/[^0-9]/g, ''); }
+function copyText(txt, okMsg){
+  const ok = okMsg || '복사했어요';
+  const fail = () => toast('길게 눌러 복사해 주세요');
   try{
     if(navigator && navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(() => toast('복사했어요'), () => toast('길게 눌러 복사해 주세요'));
+      const p = navigator.clipboard.writeText(txt);
+      toast(ok);
+      if(p && p.catch) p.catch(fail);
       return;
     }
   }catch(e){}
-  toast('길게 눌러 복사해 주세요');
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    if(ta.select) ta.select();
+    const copied = !!(document.execCommand && document.execCommand('copy'));
+    document.body.removeChild(ta);
+    if(copied){ toast(ok); return; }
+  }catch(e){}
+  fail();
 }
 function renderPayModal(){
   const cfg = PAYMENT_CONFIG;
   const lk = cfg.links || {};
   const bank = lk.bank || {};
-  const bankReady = !!(bank.account && bank.bank);
-  const hasReady = !!(lk.openchat || lk.gumroad || bankReady);
+  const dmUrl = lk.instagramDm || '';
+  const accountCopy = digitsOnly(bank.account);
+  const bankLine = `${esc(bank.bank)} · ${esc(bank.account)} · 예금주 ${esc(bank.holder)}`;
 
-  const openchatHtml = lk.openchat
-    ? `<a class="pay-method ready" href="${esc(lk.openchat)}" target="_blank" rel="noopener"><span class="ic">💬</span><span class="tx"><b>카카오톡 오픈채팅으로 복채 보내기</b><span>1:1 오픈채팅 링크로 이동합니다</span></span><span class="ar">열기 ›</span></a>`
-    : `<div class="pay-method disabled"><span class="ic">💬</span><span class="tx"><b>카카오톡 오픈채팅</b><span>링크 준비 중</span></span><span class="ar">준비 중</span></div>`;
-  const gumroadHtml = lk.gumroad
-    ? `<a class="pay-method ready" href="${esc(lk.gumroad)}" target="_blank" rel="noopener"><span class="ic">🛍️</span><span class="tx"><b>검로드(Gumroad)에서 결제하기</b><span>카드·해외 결제 지원</span></span><span class="ar">열기 ›</span></a>`
-    : `<div class="pay-method disabled"><span class="ic">🛍️</span><span class="tx"><b>검로드(Gumroad)</b><span>상품 링크 준비 중</span></span><span class="ar">준비 중</span></div>`;
-  const bankHtml = bankReady
-    ? `<button class="pay-method ready" id="bankCopyBtn" type="button" data-account="${esc(bank.account)}"><span class="ic">🏦</span><span class="tx"><b>계좌이체 · ${esc(bank.bank)}</b><span>${esc(bank.account)} (예금주 ${esc(bank.holder || '')}) — 눌러서 복사</span></span><span class="ar">복사</span></button>`
-    : `<div class="pay-method disabled"><span class="ic">🏦</span><span class="tx"><b>계좌이체</b><span>계좌 정보 준비 중</span></span><span class="ar">준비 중</span></div>`;
-
-  const unlockedNow = isUnlocked();
-  const previewOn = !!(state.unlock && state.unlock.mode === 'preview');
+  if(isUnlocked()){
+    $('payBody').innerHTML =
+      `<div class="modal-item">
+        <div class="mi-name">${esc(cfg.productName)}</div>
+        <div class="mi-promo" style="margin-top:8px">열람코드 인증 완료 · 전체 10장이 열려 있어요</div>
+      </div>
+      <button class="btn primary" id="goUnlockedBtn" type="button" style="margin-top:14px">${state.p ? '2장부터 이어보기' : '생년월일 넣고 보기'}</button>`;
+    const gu = $('goUnlockedBtn');
+    if(gu) gu.addEventListener('click', () => {
+      closePay();
+      if(state.p) scrollToEl($('ch2'));
+      else scrollToEl($('inputSec'));
+    });
+    return;
+  }
 
   $('payBody').innerHTML =
     `<div class="modal-item">
@@ -1761,37 +1781,62 @@ function renderPayModal(){
       <div class="mi-price"><s>${won(cfg.originalPrice)}</s><span><strong>${won(cfg.price)}</strong><em>-${won(cfg.discount)}</em></span></div>
       <div class="mi-promo">${esc(cfg.promoLabel)} · ${esc(cfg.promoPeriod)}</div>
     </div>
-    <div class="pay-methods">${openchatHtml}${gumroadHtml}${bankHtml}</div>
-    <p class="pay-note">${hasReady
-      ? '결제 후 받은 영수증·입금 확인을 보여주시면 열람 권한을 드려요.'
-      : '정식 결제 채널을 준비 중이에요. 오픈채팅·검로드·계좌이체 링크가 연결되면 이곳에서 바로 결제할 수 있어요.'}</p>
-    <div class="modal-sep">검수용 · 테스트</div>
-    <div class="preview-box">
-      <div class="pt">미리보기 — 전체 10장 열기</div>
-      <p>복채 없이 2~10장 풀버전을 지금 바로 검수·시연해 볼 수 있어요. (이 브라우저에만 적용)</p>
-      <button class="btn dashed" id="previewBtn" type="button">${previewOn ? '미리보기 끄기 · 다시 잠그기' : '미리보기 · 전체 10장 열기'}</button>
-    </div>`;
+    <div class="pay-steps">
+      <div class="pay-step">
+        <div class="ps-head"><span class="ps-num">STEP 1</span><span class="ps-title">복채 이체</span></div>
+        <div class="bank-box">
+          <div class="bank-line" id="bankLine">${bankLine}</div>
+          <div class="bank-amount">${won(cfg.price)}</div>
+        </div>
+        <button class="btn gold pay-copy" id="bankCopyBtn" type="button" data-account="${esc(accountCopy)}">계좌번호 복사</button>
+      </div>
+      <div class="pay-step">
+        <div class="ps-head"><span class="ps-num">STEP 2</span><span class="ps-title">입금 확인 요청</span></div>
+        <p class="ps-desc">${won(cfg.price)} 이체 후 아래 인스타 DM으로 입금자명 또는 이체 완료 캡처를 보내주시면 열람코드를 바로 보내드려요.</p>
+        <a class="pay-dm" id="igDmBtn" href="${esc(dmUrl)}" target="_blank" rel="noopener noreferrer">@somethingnews1110 인스타 DM 보내기</a>
+      </div>
+      <div class="pay-step">
+        <div class="ps-head"><span class="ps-num">STEP 3</span><span class="ps-title">열람코드 입력</span></div>
+        <p class="ps-desc">DM으로 받은 열람코드를 입력하면 전체 10장이 바로 열려요.</p>
+        <div class="code-row">
+          <input class="code-input" id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="열람코드 입력" aria-label="열람코드">
+          <button class="btn primary code-btn" id="unlockBtn" type="button">전체 10장 열기</button>
+        </div>
+        <p class="code-err" id="codeErr" role="alert"></p>
+      </div>
+    </div>
+    <p class="pay-note">입금 확인 후 받은 열람코드는 이 브라우저에 저장되어, 같은 기기에서는 다시 입력하지 않아도 돼요.</p>`;
 
-  const pb = $('previewBtn'); if(pb) pb.addEventListener('click', togglePreview);
   const bc = $('bankCopyBtn');
-  if(bc) bc.addEventListener('click', () => copyText(bc.dataset.account || ''));
+  if(bc) bc.addEventListener('click', () => copyText(bc.dataset.account || accountCopy, '계좌번호가 복사되었어요'));
+  const ub = $('unlockBtn');
+  if(ub) ub.addEventListener('click', submitUnlockCode);
+  const ci = $('codeInput');
+  if(ci && ci.addEventListener) ci.addEventListener('keydown', (e) => {
+    if(e && (e.key === 'Enter' || e.keyCode === 13)){ if(e.preventDefault) e.preventDefault(); submitUnlockCode(); }
+  });
 }
 
-function togglePreview(){
-  if(state.unlock && state.unlock.mode === 'paid'){
-    toast('이미 복채로 열려 있어요');
-    return;
-  }
-  if(state.unlock && state.unlock.mode === 'preview'){
-    state.unlock = null; ss(LS.unlock, '');
-    toast('미리보기를 꺼서 2~10장을 다시 잠갔어요');
-  } else {
-    state.unlock = { mode:'preview', at: new Date().toISOString().slice(0, 10) };
+function submitUnlockCode(){
+  const inp = $('codeInput');
+  const err = $('codeErr');
+  const val = inp ? inp.value : '';
+  if(checkUnlockCode(val)){
+    if(err){ err.textContent = ''; err.classList.remove('on'); }
+    state.unlock = { mode:'paid', at: new Date().toISOString().slice(0, 10), via:'code' };
     ss(LS.unlock, JSON.stringify(state.unlock));
-    toast('미리보기 모드 — 전체 10장을 열었어요');
+    closePay();
+    if(state.p) renderResult(false);
+    updateBottomBar();
+    toast('열람코드 확인 완료 — 전체 10장이 열렸어요');
+    if(state.p) scrollToEl($('ch2'));
+  } else {
+    if(err){
+      err.textContent = '코드가 맞지 않아요. @somethingnews1110 DM으로 받은 코드를 확인해 주세요.';
+      err.classList.add('on');
+    }
+    try{ if(inp && inp.focus) inp.focus(); }catch(e){}
   }
-  closePay();
-  if(state.p) renderResult(false);
 }
 
 function bindPayTriggers(){
@@ -1826,10 +1871,9 @@ function updateBottomBar(){
     $('bbBtn').classList.remove('gold');
     if(info) info.classList.remove('compact');
   } else {
-    const pv = state.unlock.mode === 'preview';
-    $('bbOrig').textContent = pv ? '검수용 미리보기' : '복채 확인 완료';
+    $('bbOrig').textContent = '복채 확인 완료';
     $('bbMain').textContent = '전체 10장 열람 중';
-    $('bbSub').textContent = pv ? '미리보기 ON' : '복채 완료';
+    $('bbSub').textContent = '열람코드 인증 완료';
     $('bbBtn').textContent = '2장부터 이어보기';
     $('bbBtn').classList.add('gold');
     if(info) info.classList.add('compact');
@@ -1838,10 +1882,6 @@ function updateBottomBar(){
 function updateTopBtn(){
   const b = $('topBtn');
   if(b) b.textContent = state.p ? '내 사주 수정' : '내 사주 보기';
-}
-function updatePreviewChip(){
-  const chip = $('topPreviewChip');
-  if(chip) chip.classList.toggle('on', !!(state.unlock && state.unlock.mode === 'preview'));
 }
 function toast(msg){
   const t = $('toast'); if(!t) return;
@@ -1913,7 +1953,7 @@ function loadUnlock(){
   state.unlock = null;
   try{
     const raw = gs(LS.unlock, '');
-    if(raw){ const u = JSON.parse(raw); if(u && (u.mode === 'preview' || u.mode === 'paid')) state.unlock = u; }
+    if(raw){ const u = JSON.parse(raw); if(u && u.mode === 'paid') state.unlock = u; }
   }catch(e){ state.unlock = null; }
 }
 
@@ -1972,7 +2012,6 @@ function boot(){
   /* 모달 */
   if($('payMask')) $('payMask').addEventListener('click', closePay);
   if($('payClose')) $('payClose').addEventListener('click', closePay);
-  if($('topPreviewChip')) $('topPreviewChip').addEventListener('click', openPayModal);
 
   /* 스크롤 등장 효과 */
   if(typeof IntersectionObserver !== 'undefined'){
@@ -1987,7 +2026,6 @@ function boot(){
   bindPayTriggers();
   updateBottomBar();
   updateTopBtn();
-  updatePreviewChip();
 
   /* 저장된 생년월일이 있으면 조용히 다시 풀어둔다 */
   if(form.date){

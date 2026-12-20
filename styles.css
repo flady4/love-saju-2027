@@ -69,12 +69,6 @@ a{color:var(--crim3)}
 }
 .brand-name{font-size:11.5px; letter-spacing:.14em; color:var(--ink3); font-weight:600; white-space:nowrap}
 .top-right{display:flex;align-items:center;gap:6px}
-.preview-chip{
-  display:none; align-items:center; gap:4px; font-size:10.5px; font-weight:700;
-  padding:4px 8px; border-radius:20px; color:var(--gold);
-  border:1px solid rgba(226,181,108,.4); background:var(--gold-soft);
-}
-.preview-chip.on{display:inline-flex}
 .top-btn{
   height:32px; padding:0 12px; border-radius:20px; font-size:11.5px; font-weight:700;
   border:1px solid var(--line); color:var(--ink); background:var(--card2); white-space:nowrap;
@@ -509,12 +503,12 @@ a{color:var(--crim3)}
 .bb-info.compact strong{font-size:14.5px}
 .bb-info.compact .orig{text-decoration:none}
 
-/* preview banner in result */
-.preview-note{
+/* unlock banner in result */
+.unlock-note{
   margin:12px 18px 0; padding:10px 13px; border-radius:12px; font-size:11.5px; color:var(--gold);
   border:1px dashed rgba(226,181,108,.4); background:var(--gold-soft); display:flex; gap:8px; align-items:center; justify-content:space-between;
 }
-.preview-note button{font-size:11px; font-weight:800; color:var(--gold); text-decoration:underline; white-space:nowrap}
+.unlock-note button{font-size:11px; font-weight:800; color:var(--gold); text-decoration:underline; white-space:nowrap}
 
 /* ============================================================
    Bottom fixed CTA
@@ -592,14 +586,36 @@ a{color:var(--crim3)}
 .pay-method.disabled{opacity:.62}
 .pay-method.disabled .ar{color:var(--ink3)}
 .pay-method.ready{border-color:rgba(226,181,108,.45); background:var(--gold-soft)}
-.pay-note{margin-top:12px; font-size:11px; color:var(--ink3); line-height:1.65; text-align:center}
-.modal-sep{display:flex; align-items:center; gap:10px; margin:18px 0 12px; font-size:10.5px; letter-spacing:.14em; color:var(--ink3); font-weight:700}
-.modal-sep::before,.modal-sep::after{content:""; flex:1; height:1px; background:var(--line2)}
-.preview-box{
-  padding:14px; border-radius:16px; border:1px dashed rgba(226,181,108,.45); background:var(--gold-soft);
+.pay-note{margin-top:12px; font-size:11px; color:var(--ink3); line-height:1.65; text-align:center; word-break:keep-all}
+
+/* pay steps: 계좌이체 → 인스타 DM → 열람코드 */
+.pay-steps{margin-top:14px; display:flex; flex-direction:column; gap:10px}
+.pay-step{padding:13px 14px; border-radius:16px; border:1px solid var(--line); background:rgba(255,255,255,.03)}
+.pay-step .ps-head{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+.pay-step .ps-num{font-size:9.5px; letter-spacing:.14em; font-weight:800; color:var(--crim3); border:1px solid rgba(255,143,163,.35); background:var(--crim-soft); padding:2px 7px; border-radius:20px}
+.pay-step .ps-title{font-size:13px; font-weight:800; color:var(--cream)}
+.pay-step .ps-desc{font-size:11.5px; color:var(--ink2); line-height:1.6; word-break:keep-all; margin-bottom:9px}
+.bank-box{padding:11px 12px; border-radius:12px; background:rgba(8,6,8,.55); border:1px solid var(--line2); margin-bottom:9px}
+.bank-box .bank-line{font-size:12.5px; font-weight:800; color:var(--cream); letter-spacing:-.01em; word-break:keep-all}
+.bank-box .bank-amount{font-family:var(--f-disp); font-size:20px; font-weight:900; color:var(--gold); margin-top:3px; letter-spacing:-.02em}
+.pay-copy{height:44px; font-size:13.5px; border-radius:12px}
+.pay-dm{
+  display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; padding:8px 12px;
+  border-radius:12px; font-size:13px; font-weight:800; color:#1b0a0d;
+  background:linear-gradient(135deg, var(--gold) 0%, #f2d39a 100%); text-decoration:none; text-align:center;
 }
-.preview-box .pt{font-size:11.5px; color:var(--gold); font-weight:800; margin-bottom:5px}
-.preview-box p{font-size:11.5px; color:var(--ink2); line-height:1.6; margin-bottom:11px}
+.pay-dm:active{transform:scale(.985)}
+.code-row{display:flex; gap:8px; align-items:stretch}
+.code-input{
+  flex:1; min-width:0; height:46px; padding:0 12px; border-radius:12px;
+  border:1px solid rgba(255,110,135,.35); background:rgba(8,6,8,.6); color:var(--cream);
+  font-size:14px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+}
+.code-input::placeholder{color:var(--ink3); font-weight:600; letter-spacing:0; text-transform:none}
+.code-input:focus{outline:none; border-color:var(--crim2); box-shadow:0 0 0 3px rgba(216,30,63,.2)}
+.code-btn{flex:none; width:auto; height:46px; padding:0 14px; font-size:13px; border-radius:12px; white-space:nowrap}
+.code-err{display:none; margin-top:8px; font-size:11.5px; font-weight:700; color:var(--crim3); line-height:1.55; word-break:keep-all}
+.code-err.on{display:block}
 
 /* toast */
 .toast{
