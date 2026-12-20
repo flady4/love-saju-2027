@@ -412,6 +412,32 @@ a{color:var(--crim3)}
 .hbox .ht{font-size:11px; letter-spacing:.1em; color:var(--crim3); font-weight:800; margin-bottom:6px}
 .hbox p{font-size:13.5px}
 
+/* chapter 3 — appearance profile */
+.look-tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:11px}
+.look-tag{display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:5px 9px; border-radius:10px; border:1px solid var(--line2); background:rgba(8,6,8,.5); color:var(--ink2); line-height:1.4}
+.look-tag b{color:var(--crim3); font-weight:800}
+.appear-grid{display:grid; gap:8px; margin-top:11px}
+.appear-row{padding:11px 13px; border-radius:13px; background:rgba(8,6,8,.5); border:1px solid var(--line2)}
+.appear-row .ar-k{display:block; font-size:10px; letter-spacing:.12em; color:var(--gold); font-weight:800; margin-bottom:3px}
+.appear-row p{font-size:13px; line-height:1.7}
+
+/* chapter 6 — pace steps */
+.pace-steps{display:grid; gap:8px; margin-top:11px}
+.pace-step{padding:11px 13px; border-radius:13px; background:rgba(8,6,8,.5); border:1px solid var(--line2)}
+.pace-step .ps-k{display:inline-block; font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--crim3); margin-bottom:3px}
+.pace-step p{font-size:13px; line-height:1.7}
+
+/* chapter 8 — status prescriptions */
+.rx-list{display:grid; gap:9px; margin-top:11px}
+.rx-card{padding:13px 14px; border-radius:14px; background:rgba(8,6,8,.45); border:1px solid var(--line2)}
+.rx-card.cur{border-color:rgba(255,77,109,.55); background:linear-gradient(180deg, rgba(216,30,63,.16), rgba(8,6,8,.5)); box-shadow:0 16px 30px -24px rgba(216,30,63,.8)}
+.rx-card .rx-t{display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13.5px; font-weight:800; color:var(--cream); margin-bottom:5px; line-height:1.4}
+.rx-card .rx-t .tag{font-size:10px; padding:2px 7px}
+.rx-card p{font-size:13px}
+.rx-card .rx-do, .rx-card .rx-dont{margin-top:7px; font-size:12.5px; line-height:1.7; color:var(--ink2)}
+.rx-card .rx-do b{color:var(--ok); font-weight:800}
+.rx-card .rx-dont b{color:var(--crim3); font-weight:800}
+
 /* locked chapter treatment */
 .chapter.locked .chapter-body{position:relative; overflow:hidden; min-height:190px}
 .chapter.locked .locked-blur{filter:blur(7px); opacity:.55; user-select:none; pointer-events:none; max-height:230px; overflow:hidden}
