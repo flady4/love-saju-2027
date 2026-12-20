@@ -22,7 +22,7 @@ const PAYMENT_CONFIG = {
   promoPeriod: '12월 31일까지만 1,900원 · 1월 1일부터 정가 3,900원',
   productName: '연애사주 2027 정미년 · 도화 신녀 홍연 [전체 10장]',
   links: {
-    bank: { bank: 'KB국민은행', account: '097602-04-194109', holder: '김수현' },
+    bank: { bank: 'KB국민은행', account: '097602-04-194109', holder: '김*현' },
     instagramDm: 'https://www.instagram.com/somethingnews1110/'
   },
   unlockCodes: ['HONGYEON27']
