@@ -635,3 +635,85 @@ a{color:var(--crim3)}
   .reveal{opacity:1; transform:none; transition:none}
   .scroll-hint{animation:none}
 }
+
+/* ============================================================
+   COUPLE COMPATIBILITY — 두 사람 커플 궁합 (추가 복채)
+   ============================================================ */
+.couple-note{
+  margin:26px 18px 0; padding:22px 18px 20px; border-radius:22px; text-align:center; position:relative; overflow:hidden;
+  background:
+    radial-gradient(100% 90% at 50% 0%, rgba(255,77,109,.2), transparent 62%),
+    linear-gradient(180deg, var(--card2), var(--card));
+  border:1px solid rgba(255,110,135,.32); box-shadow:0 26px 46px -34px rgba(216,30,63,.6);
+}
+.couple-note .cn-kicker{font-size:10.5px; letter-spacing:.2em; color:var(--crim3); font-weight:700; margin-bottom:8px}
+.couple-note h3{font-family:var(--f-disp); font-size:20px; line-height:1.42; color:var(--cream); font-weight:700; letter-spacing:-.02em}
+.couple-note p{margin-top:8px; font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:keep-all}
+.couple-note p b{color:var(--crim3)}
+.couple-note .btn{margin-top:14px}
+
+.couple-sec{margin-top:40px; padding-top:8px; border-top:1px dashed var(--line); scroll-margin-top:56px}
+.cp-head{padding:18px 18px 12px}
+.cp-head .sec-title{font-size:24px}
+.cp-head .sec-desc b{color:var(--crim3)}
+.cp-form{margin:0 18px}
+.cp-form .form-title{font-size:19px}
+.cp-empty{
+  margin:14px 18px 0; padding:13px 15px; border-radius:14px; border:1px dashed var(--line);
+  background:rgba(255,255,255,.02); font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:keep-all;
+}
+.cp-empty b{color:var(--crim3)}
+
+.cp-teaser{
+  margin:16px 18px 0; padding:20px 17px 18px; border-radius:22px; position:relative; overflow:hidden;
+  background:
+    radial-gradient(100% 80% at 50% 0%, rgba(216,30,63,.24), transparent 62%),
+    linear-gradient(180deg, var(--card3), var(--card));
+  border:1px solid rgba(255,77,109,.38); box-shadow:0 28px 50px -34px rgba(216,30,63,.7);
+}
+.cp-kicker{font-size:10.5px; letter-spacing:.2em; color:var(--gold); font-weight:800; margin-bottom:12px}
+.cp-score-row{display:flex; align-items:center; gap:14px}
+.cp-score{
+  flex:none; display:flex; align-items:baseline; gap:2px; padding:10px 14px; border-radius:18px;
+  background:rgba(8,6,8,.55); border:1px solid var(--line);
+}
+.cp-score strong{font-family:var(--f-disp); font-size:40px; line-height:1; font-weight:900; color:var(--cream); letter-spacing:-.03em; text-shadow:0 0 22px rgba(216,30,63,.6)}
+.cp-score span{font-size:12px; color:var(--ink2); font-weight:700}
+.cp-grade{min-width:0}
+.cp-grade b{display:block; font-family:var(--f-disp); font-size:19px; color:var(--crim3); font-weight:700; line-height:1.35}
+.cp-grade p{font-size:12px; color:var(--ink2); line-height:1.55; margin-top:2px; word-break:keep-all}
+.cp-keyword{
+  margin-top:14px; padding:11px 13px; border-radius:14px; border-left:2px solid var(--crim); background:var(--crim-soft);
+  font-family:var(--f-serif); font-size:15px; font-weight:700; color:var(--cream); line-height:1.6; word-break:keep-all;
+}
+.cp-pair{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:12px}
+.cp-person{
+  display:inline-flex; align-items:baseline; gap:5px; font-size:11.5px; color:var(--ink2); padding:4px 9px; border-radius:20px;
+  border:1px solid var(--line2); background:rgba(8,6,8,.45);
+}
+.cp-person b{color:var(--cream); font-weight:800}
+.cp-vs{color:var(--crim3); font-weight:800; font-size:12px}
+.cp-temp-box{margin-top:12px; padding:13px 14px; border-radius:14px; background:rgba(8,6,8,.5); border:1px solid var(--line2)}
+.cp-temp-title{font-size:11px; letter-spacing:.12em; color:var(--crim3); font-weight:800; margin-bottom:9px}
+.cp-temp-row{display:grid; grid-template-columns:64px 1fr 42px; align-items:center; gap:8px; margin-top:6px}
+.cp-temp-row .cp-tn{font-size:11.5px; color:var(--ink2); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cp-temp-row b{font-size:11.5px; color:var(--cream); font-weight:800; text-align:right; font-variant-numeric:tabular-nums}
+.cp-temp-track{height:8px; border-radius:6px; background:rgba(255,255,255,.07); overflow:hidden}
+.cp-temp-track i{display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #39587a, var(--crim2)); box-shadow:0 0 12px rgba(255,77,109,.45)}
+.cp-temp-line{margin-top:10px; font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:keep-all}
+.cp-free-note{margin-top:12px; font-size:11.5px; color:var(--ink3); line-height:1.65; word-break:keep-all}
+
+.cp-chapters{margin-top:4px}
+.cp-chapters .chapter{margin-left:18px; margin-right:18px}
+.cp-chapter .chapter-body .md-row{grid-template-columns:78px 1fr}
+.cp-chapter.locked .locked-blur{max-height:230px; overflow:hidden}
+.cp-cta{margin-top:22px}
+.cp-cta .uc-note{line-height:1.65}
+
+/* 풀세트(20장 + 궁합 5장) 안내 — 결제 모달 */
+.bundle-box{margin-top:10px; padding:12px 13px; border-radius:16px; border:1px dashed rgba(226,181,108,.45); background:var(--gold-soft)}
+.bundle-box .bb-head{font-size:12px; font-weight:800; color:var(--gold); letter-spacing:-.01em}
+.bundle-box .bb-line{display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 8px; margin-top:5px; font-size:12px; color:var(--ink2)}
+.bundle-box .bb-line strong{font-family:var(--f-disp); font-size:20px; font-weight:900; color:var(--cream); letter-spacing:-.02em}
+.bundle-box .bb-sub{font-size:10.5px; color:var(--ink3)}
+.bundle-box .bb-desc{margin-top:4px; font-size:11px; color:var(--ink2); line-height:1.6; word-break:keep-all}

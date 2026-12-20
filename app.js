@@ -12,7 +12,10 @@
    · promoLabel / promoPeriod : 12월 한정 특가 배지·기간 안내 문구 (1월 이후 정가 복귀 시 함께 수정)
    · links.bank        : 계좌이체 정보 {bank, account, holder} — 화면 표시용 (복사 시 하이픈 제거)
    · links.instagramDm : 입금 확인 DM을 받는 인스타그램 주소
-   · unlockCodes       : 입금 확인 후 DM으로 보내는 열람코드 목록 (공백 제거·대소문자 무시 비교)
+   · unlockCodes       : 입금 확인 후 DM으로 보내는 열람코드 목록 — 본편 20장만 해제 (공백 제거·대소문자 무시 비교)
+   · coupleCodes       : 커플 궁합 5장 전용 열람코드 목록 — 궁합만 해제
+   · allCodes          : 풀세트 통합 열람코드 목록 — 본편 20장 + 커플 궁합 5장 동시 해제
+   · couple            : 커플 궁합 추가 결제 설정 (정가 3,900원 → 12월 한정 특가 1,900원, 풀세트 3,800원)
    ============================================================ */
 const PAYMENT_CONFIG = {
   price: 1900,
@@ -25,7 +28,18 @@ const PAYMENT_CONFIG = {
     bank: { bank: 'KB국민은행', account: '097602-04-194109', holder: '김*현' },
     instagramDm: 'https://www.instagram.com/somethingnews1110/'
   },
-  unlockCodes: ['HONGYEON27']
+  unlockCodes: ['HONGYEON27'],
+  coupleCodes: ['GUNGHAP27'],
+  allCodes: ['HONGYEONALL'],
+  couple: {
+    price: 1900,
+    originalPrice: 3900,
+    discount: 2000,
+    bundlePrice: 3800,
+    promoLabel: '12월 한정 특가 · 추가 결제',
+    promoPeriod: '12월 31일까지만 궁합 추가 1,900원 · 1월 1일부터 정가 3,900원',
+    productName: '홍연 커플 궁합 리포트 [5장]'
+  }
 };
 
 /* ============================================================
@@ -1284,19 +1298,47 @@ const LS = {
   name:'love.name', date:'love.date', time:'love.time', noTime:'love.noTime',
   gender:'love.gender', cal:'love.cal', leap:'love.leap', status:'love.status', unlock:'love.unlock'
 };
+/* 커플 궁합 — 상대방 입력 (브라우저 localStorage 에만 저장) */
+const CP_LS = {
+  name:'love.couple.name', gender:'love.couple.gender', date:'love.couple.date',
+  time:'love.couple.time', noTime:'love.couple.noTime'
+};
 const form = { name:'', date:'', time:'12:00', noTime:false, gender:'F', cal:'solar', leap:false, status:'solo' };
-const state = { saju:null, p:null, cal:null, unlock:null, selMonth:0 };
+const cpForm = { name:'', date:'', time:'12:00', noTime:false, gender:'M' };
+const state = { saju:null, p:null, cal:null, unlock:null, selMonth:0, couple:null, payType:'ebook' };
 
-function isUnlocked(){ return !!(state.unlock && state.unlock.mode === 'paid'); }
-function normalizeUnlockCode(s){ return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
-function checkUnlockCode(input){
-  const v = normalizeUnlockCode(input);
-  if(!v) return false;
-  const codes = (PAYMENT_CONFIG.unlockCodes || []).map(normalizeUnlockCode);
-  return codes.indexOf(v) >= 0;
+/* 열람 권한 — 본편(20장) / 커플 궁합(5장)을 따로 가진다.
+   · HONGYEON27  → 본편 20장만
+   · GUNGHAP27   → 커플 궁합 5장만
+   · HONGYEONALL → 본편 20장 + 커플 궁합 5장
+   · 예전 저장값(grants 없음, mode:'paid')은 본편 20장만 해제로 호환 */
+function unlockedGrants(){
+  const u = state.unlock;
+  if(!u || u.mode !== 'paid') return { ebook:false, couple:false };
+  if(u.grants && typeof u.grants === 'object') return { ebook:!!u.grants.ebook, couple:!!u.grants.couple };
+  return { ebook:true, couple:false };
 }
+function isUnlocked(){ return unlockedGrants().ebook; }
+function isCoupleUnlocked(){ return unlockedGrants().couple; }
+function normalizeUnlockCode(s){ return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
+function codeGrant(input){
+  const v = normalizeUnlockCode(input);
+  if(!v) return null;
+  const has = list => (list || []).map(normalizeUnlockCode).indexOf(v) >= 0;
+  if(has(PAYMENT_CONFIG.allCodes))    return { ebook:true,  couple:true,  kind:'all' };
+  if(has(PAYMENT_CONFIG.coupleCodes)) return { ebook:false, couple:true,  kind:'couple' };
+  if(has(PAYMENT_CONFIG.unlockCodes)) return { ebook:true,  couple:false, kind:'ebook' };
+  return null;
+}
+function checkUnlockCode(input){ return !!codeGrant(input); }
 function displayName(){ return form.name ? esc(form.name) : '당신'; }
 function plainName(){ return form.name || '당신'; }
+function cpMyName(){ return form.name ? esc(form.name) : '나'; }
+function cpName(){ return cpForm.name ? esc(cpForm.name) : '상대'; }
+function cpMeSubj(){ return form.name ? esc(form.name) + JI(form.name) : '내가'; }
+function cpMeWith(){ return form.name ? esc(form.name) + JW(form.name) : '나와'; }
+function cpThemSubj(){ return cpForm.name ? esc(cpForm.name) + JI(cpForm.name) : '상대가'; }
+function cpThemWith(){ return cpForm.name ? esc(cpForm.name) + JW(cpForm.name) : '상대와'; }
 
 /* ============================================================
    4. 만세력 래퍼 · 연애 분석
@@ -1810,8 +1852,8 @@ function renderChart(p){
 function renderUnlockNote(){
   const el = $('unlockNote');
   if(!el) return;
-  if(state.unlock && state.unlock.mode === 'paid'){
-    el.innerHTML = `<span>✨ 복채 확인 완료 — 전체 20장이 열려 있어요.</span>`;
+  if(state.unlock && state.unlock.mode === 'paid' && isUnlocked()){
+    el.innerHTML = `<span>✨ 복채 확인 완료 — 전체 20장이 열려 있어요.${isCoupleUnlocked() ? ' · 💞 커플 궁합 5장도 열려 있어요.' : ''}</span>`;
     el.classList.remove('hide');
   } else {
     el.innerHTML = '';
@@ -2935,6 +2977,713 @@ function ch20Html(p, cal){
 }
 
 /* ============================================================
+   27-B. 커플 궁합 — 두 사람의 만세력으로 읽는 5장
+   - engine.js의 calcCoupleCompat · buildCoupleCalendar 사용
+   - 본문 한자 0개 · 쉬운 한글·대화 예시 중심
+   ============================================================ */
+
+/* --- 오행 다섯 기운별 커플 콘텐츠 (0목 1화 2토 3금 4수) --- */
+const CP_EL_ATTRACT = [
+ '나무 기운의 사람 — 하고 싶은 일이 생기면 조용히 계획부터 세우고, 한 발씩 앞으로 나아가는 성장하는 눈빛이 매력이야. 곁에 있으면 “나도 뭔가 시작해 보고 싶다”는 마음이 들어',
+ '불 기운의 사람 — 기분이 얼굴과 말투에 그대로 묻어나는 밝은 존재감이 매력이야. 먼저 웃고 먼저 말을 걸어서, 함께 있으면 분위기가 금세 데워져',
+ '흙 기운의 사람 — 말보다 행동으로 자리를 지켜 주는 묵직함이 매력이야. 함께 있으면 마음이 놓이고, “이 사람은 내 편이겠다”는 안정감이 들어',
+ '쇠 기운의 사람 — 선이 분명하고 깔끔한 태도가 매력이야. 좋고 싫음이 솔직해서 곁에 있으면 헷갈릴 일이 없고, 한 번 정하면 끝까지 지켜',
+ '물 기운의 사람 — 말보다 분위기와 눈빛으로 마음을 읽는 깊은 감성이 매력이야. 대화가 잔잔하게 오래 이어지고, 곁에 있으면 시간이 잘 가'
+];
+const CP_EL_EXPRESS = [
+ '좋아하면 “앞으로 같이 뭐 해볼까?” 하고 계획부터 그려. 말보다 함께 배우고 함께 성장하는 걸 사랑 표현으로 여겨',
+ '좋아하면 숨기지 못하고 티가 확 나. 선물·칭찬·스킨십처럼 바로 손에 잡히는 표현이 많고, 상대의 반응을 보고 금방 더 뜨거워져',
+ '마음을 말로 잘 꺼내지 않지만, 챙겨 주고 지켜 주는 걸로 오래 보여줘. 약속을 지키고 같은 자리에 있어 주는 게 이 사람의 사랑 언어야',
+ '사랑도 정확하게 표현해. 필요한 걸 한 번에 딱 짚어 주고, 고맙다는 말도 아끼지 않아. 다만 서운하면 선을 그어 차가워 보일 수 있어',
+ '마음을 깊게 담아 두고, 분위기 좋은 순간에 조용히 꺼내. 긴 메시지보다 밤의 긴 통화, 말없는 포옹처럼 여운 남는 표현을 좋아해'
+];
+const CP_EL_KAKAO = [
+ '카톡은 짧고 계획적 — “토요일 세 시 어디서 볼까?”처럼 다음 약속을 정하는 문장이 자주 와. 답장이 늦으면 이유를 궁금해하니, 바쁠 땐 한 줄만 미리 보내 줘',
+ '카톡은 빠르고 사진이 많아 — “이거 봐!”, “오늘 너무 좋았어”가 하루에도 여러 번. 답장이 짧으면 금방 서운해지니, 이모티콘이라도 한 번 더 보내 줘',
+ '카톡은 느리지만 꼬박꼬박 — 아침 인사, 저녁 “밥 먹었어?”처럼 생활 문장이 오래 이어져. 급한 마음에 “왜 답 없어?”라고 하면 이 사람은 더 입을 닫아',
+ '카톡은 짧고 정확 — 필요한 말만 깔끔하게 보내. 이모티콘이 적어 차가워 보여도, “도착했어” “밥 먹어” 한 줄은 챙겨 주는 표현이야',
+ '카톡은 밤에 길어져 — 낮엔 짧다가 밤이 되면 속마음을 한참 꺼내. 보내 놓고도 답장을 여러 번 확인하니, 꼭 한 번은 “잘 읽었어”라고 받아 줘'
+];
+const CP_EL_DATE = [
+ '데이트는 함께 뭔가 해보는 코스가 좋아 — 산책·전시·원데이 클래스처럼 둘 다 조금씩 자라는 시간이 어울려',
+ '데이트는 분위기와 표정이 중요해 — 해 질 녘 전망 좋은 곳, 조명 예쁜 식당, 사진 남길 곳에서 눈이 반짝여',
+ '데이트는 집 근처 단골집처럼 편안한 곳이 좋아 — 같은 동네를 함께 걷고 오래 앉아 있는 게 이 사람에겐 최고의 데이트야',
+ '데이트는 깔끔하고 미리 정해 둔 곳이 좋아 — 예약해 둔 전시·레스토랑, 시간 약속이 정확할 때 마음이 열려',
+ '데이트는 조용하고 여운이 남는 곳이 좋아 — 밤 강변 산책, 음악 한 잔, 긴 대화가 오가는 카페에서 마음이 깊어져'
+];
+const CP_EL_ANGER = [
+ '화가 나면 말로 따지기보다 “이게 맞는 거야?” 하고 기준을 세워. 그 자리에서 결론을 내려 하니, 열이 식을 시간을 먼저 줘',
+ '화가 나면 바로 티가 나고 말이 앞서. 하지만 오래 끌지 못해 금방 다시 웃어. 진짜 문제는 그때 나온 말을 상대가 오래 기억한다는 거야',
+ '화가 나면 입을 닫고 참아. 서운함을 오래 쌓아 두다가 어느 날 한 번에 터뜨리니, 작을 때 꺼내 주는 게 무서울 만큼 중요해',
+ '화가 나면 목소리가 차가워지고 선을 그어. “그럼 그렇게 해”가 나오면 이미 마음의 문을 닫기 시작한 거야',
+ '화가 나면 조용히 멀어져. 혼자 생각을 꼬리에 물고 늘어지다가 “다 정리하고 싶다”고 말하니, 그 전에 한 줄이라도 먼저 꺼내게 해 줘'
+];
+const CP_EL_SOOTHE = [
+ '나무 기운의 사람에겐 “앞으로 어떻게 할지 같이 정하자”보다 “지금 네 마음이 어땠는지”를 먼저 물어봐 줘. 대안은 그다음이야',
+ '불 기운의 사람에겐 사과를 미루지 말고 먼저 다가가 “아까 내가 과했어” 한마디. 따뜻한 말 한 번이면 금방 풀려',
+ '흙 기운의 사람에겐 바로 결론 내자고 재촉하지 말고 “천천히 생각해도 돼, 나 여기 있어”를 말해 줘. 시간을 주면 반드시 돌아와',
+ '쇠 기운의 사람에겐 얼버무리지 말고 사실대로 짧게 인정해. “그때 그 말이 나는 서운했어”처럼 한 가지만 짚는 게 잘 통해',
+ '물 기운의 사람에겐 “너는 어떻게 생각해?” 하고 마음을 열 문을 만들어 줘. 밤에 혼자 결론 내리지 않게 그날 안에 한 번은 말을 걸어 줘'
+];
+const CP_EL_NEED = [
+ '“같이 자라자”는 동행 — 상대가 자기 계획을 응원해 주고, 먼저 앞서 가지 않고 나란히 걸어 줄 때 마음이 놓여',
+ '확인하는 말 — “나도 좋아”, “잘하고 있어”를 아끼지 않고 말해 주면 이 사람의 온도는 오히려 더 안정돼',
+ '변함없음 — 약속을 지키고 같은 자리에 있어 주면 이 사람은 비로소 마음을 활짝 열어',
+ '솔직함 — 문제가 있으면 뒤에서 말하지 말고 바로 짧게 말해 줘. 그리고 “떠나지 않는다”는 걸 말로도 보여 줘',
+ '안심 — 생각이 많아질 때 “괜찮아, 천천히 말해”라고 받아 주고, 답장이 늦어도 미리 한 줄 알려 주면 불안이 줄어'
+];
+const CP_PROMISE = [
+ '한 달에 한 번, 함께 새로 배우는 것 하나를 정해 같이 시작하기',
+ '화가 올라온 밤에는 결론 대신 “나 지금 화가 났어” 한 줄만 보내고 하루 기다리기',
+ '약속은 작은 것까지 지키고, 못 지키게 되면 바로 한 줄 알려 주기',
+ '서운한 게 생기면 그날 안에 한 가지만 짚어 말하고, 끝난 일은 다시 꺼내지 않기',
+ '일주일에 한 번은 휴대폰 내려놓고 30분, 오늘 기분을 천천히 들어 주기'
+];
+const CP_DATE_PLAY = [
+ '같이 배우는 원데이 클래스 · 북카페에서 각자 책 한 권 고르기',
+ '해 질 녘 전망 좋은 곳 · 조명 예쁜 식당에서 사진 남기기',
+ '동네 단골집 돌기 · 집에서 함께 요리해 먹기',
+ '예약해 둔 전시·레스토랑 · 서로에게 어울릴 소품 선물 고르기',
+ '밤 강변 산책 · 조용한 카페에서 긴 대화 나누기'
+];
+
+/* --- 중심 기운(일간) 10종 — 첫인상 / 속마음 / 절대 피해야 할 말 / 처방 --- */
+const CP_STEM_FIRST = [
+ '갑 — 곧게 뻗은 나무처럼 “이 사람은 내가 지킨다”는 기개가 첫눈에 보여. 뒤에서 조용히 챙기기보다 앞장서서 이끄는 첫인상이야',
+ '을 — 부드럽게 감기는 덩굴처럼 눈이 마주칠 때 먼저 미소 짓고 분위기를 맞춰. “이 사람과 있으면 편하겠다”는 첫인상이야',
+ '병 — 한낮의 태양처럼 밝고 화사한 존재감. 어디에 있어도 눈에 띄고, 첫 마디부터 “같이 있으면 즐겁겠다”는 느낌을 줘',
+ '정 — 은은한 촛불처럼 조용하지만 눈빛이 깊어. 말수는 적어도 자꾸 궁금하게 만드는 첫인상이야',
+ '무 — 큰 산처럼 묵직하게 앉아 있는 안정감. “저 사람은 쉽게 흔들리지 않겠다”는 믿음 가는 첫인상이야',
+ '기 — 기름진 밭처럼 상대의 챙길 것을 먼저 알아채는 배려가 첫인상에 보여. 곁에 있으면 마음이 놓이는 사람이야',
+ '경 — 벼려진 칼처럼 결단이 빠르고 태도가 시원시원해. 좋고 싫음이 분명해서 “이 사람은 거짓말 안 하겠다”는 첫인상이야',
+ '신 — 잘 다듬어진 보석처럼 깔끔하고 세련된 분위기. 말투와 스타일에서 정돈된 매력이 묻어나',
+ '임 — 큰 바다처럼 여유롭고 시야가 넓어 보여. 말 한마디에 깊이가 있어서 “이 사람 얘기를 더 들어 보고 싶다”는 첫인상이야',
+ '계 — 이슬과 비처럼 섬세하고 감정을 먼저 읽어 주는 다정함. 작은 것까지 기억해 주는 첫인상이 사람을 끌어'
+];
+const CP_STEM_HEART = [
+ '겉으로는 “알겠어” 하고 끝내도, 속으로는 “나를 어디까지 생각해 주는지” 지켜보고 있어. 갑의 진짜 속마음은 “내가 이끌지 않아도 나를 한 번 믿어 줘”야',
+ '겉으로는 “괜찮아” 하고 웃어 넘기지만, 속으로는 상대의 답장 한 줄에도 오래 생각이 흘러가. 을의 진짜 속마음은 “내가 원하는 걸 편하게 말해도 들어줄래?”야',
+ '겉으로는 밝고 활짝 웃지만, 속으로는 상대의 반응이 식지 않았는지 계속 살펴. 병의 진짜 속마음은 “나는 내가 지칠 때도 곁에 누가 있으면 좋겠어”야',
+ '겉으로는 조용하고 담담해 보여도, 속으로는 확인하고 싶은 마음과 의심이 함께 흔들려. 정의 진짜 속마음은 “내가 여기 있어도 된다는 걸 매일 보여 줘”야',
+ '겉으로는 묵묵히 참고 지켜 주지만, 속으로는 “나도 기대고 싶다”는 마음을 오래 꾹 눌러 두고 있어. 무의 진짜 속마음은 “오늘은 네가 나를 챙겨 줘”야',
+ '겉으로는 “이 정도면 알아주겠지” 하고 웃어 넘기지만, 속으로는 상대가 얼마나 알아채는지 헤아리고 있어. 기의 진짜 속마음은 “내가 말하지 않아도 물어봐 줘”야',
+ '겉으로는 시원시원하게 “됐어” 하고 정리하는 것처럼 보여도, 속으로는 그 말이 계속 걸려. 경의 진짜 속마음은 “그 말이 아팠어”라고 솔직하게 말해 줄 사람을 기다리는 거야',
+ '겉으로는 깔끔하게 “별일 아니야”라고 넘기지만, 속으로는 상대의 말과 행동을 하나하나 기억하고 점수를 매기고 있어. 신의 진짜 속마음은 “내 예민함을 이상하지 않게 여겨 줘”야',
+ '겉으로는 “괜찮아, 알아서 할게” 하고 여유롭지만, 속으로는 “진짜 나를 알고 싶어 하는 사람인가” 지켜보고 있어. 임의 진짜 속마음은 “내가 말할 때까지 기다려 주고, 끝까지 들어 줘”야',
+ '겉으로는 “괜찮아요” 하고 웃지만, 속으로는 상대의 말 한마디를 밤새 곱씹고 있어. 계의 진짜 속마음은 “내가 불안해도 넌 나를 떠나지 않는다고 말해 줘”야'
+];
+const CP_STEM_FORBID = [
+ '“알겠어 — 네 마음대로 해.” 갑에게 이 말은 마음의 문을 닫는 소리야. 서운해도 “나는 이랬어” 한 줄로 말해 줘',
+ '“왜 항상 그래?” 을은 이 말을 들으면 아무 말도 못 하고 움츠러들어. “이번엔 이게 서운했어”처럼 한 가지만 짚어 줘',
+ '“그거 가지고 뭘 그래?” 병은 감정을 웃음으로 넘기다가 이 말을 들으면 불이 확 꺼져. “화날 만했어” 한마디를 먼저 해 줘',
+ '“또 삐졌어?” 정은 이 말을 들으면 조용히 마음을 닫아 버려. “지금 많이 서운한 것 같아”라고 물어봐 줘',
+ '“말 좀 해.” 무는 재촉을 받으면 더 입을 닫아 버려. “천천히 생각하고 얘기해도 돼”라고 시간을 먼저 줘',
+ '“이것밖에 안 돼?” 기는 말없이 챙겨 온 마음이 한 번에 상처를 받아. 고마운 건 작아도 꼭 말로 알아줘',
+ '“됐어, 말 안 할게.” 경은 이 말이 나오면 이미 정리 모드에 들어간 거야. 그 전에 “그 말이 좀 아팠어”라고 솔직하게 말해 줘',
+ '“너는 원래 그래.” 신은 이 말을 오래 기억하고 점수로 남겨. “이번에는 어땠는지”만 차분하게 말해 줘',
+ '“그냥 알아서 해.” 임은 이 말을 들으면 “나를 버리는구나” 싶어서 마음이 멀리 떠나 버려. “같이 정해 줄래?”라고 물어봐 줘',
+ '“그걸 나한테 말해?” 계는 감정을 꺼낸 것 자체가 용기인데 이 말은 문을 닫아. “말해 줘서 고마워”를 먼저 해 줘'
+];
+const CP_STEM_PRESCRIBE = [
+ '오래 가는 처방 — 이끌고 싶은 마음을 하루 한 번 참고 “네 생각은 어때?”를 먼저 물어봐 줘. 그리고 상대가 대답할 때 끝까지 들어 줘',
+ '오래 가는 처방 — “괜찮아” 대신 원하는 걸 한 문장으로 말하는 연습을 해. 상대가 바쁠 때는 혼자 추측하지 말고 “끝나면 알려 줘” 한 줄만 정해 두고 기다려',
+ '오래 가는 처방 — 감정이 올라온 밤엔 결론을 하루 미뤄. 좋아하는 마음을 아끼지 않되, 상대의 반응 속도를 있는 그대로 받아 주는 연습을 해',
+ '오래 가는 처방 — 의심이 올라오면 혼자 결론 내리지 말고 “나 지금 이런 생각이 들어” 한 줄로 꺼내. 확인받고 싶을 때일수록 짧게 물어봐',
+ '오래 가는 처방 — 참다가 한 번에 마음을 닫지 말고, 서운함이 생긴 날 세 줄만 말해. 그리고 일주일에 한 번은 상대에게 마음 놓고 기대 보는 날을 가져',
+ '오래 가는 처방 — “알아주겠지” 하고 셈하지 말고, 원하는 걸 짧게 말해. 상대가 바쁠 때는 “오늘은 나를 이렇게 챙겨 줘”처럼 구체적으로 부탁해',
+ '오래 가는 처방 — 직설을 솔직함으로 남기려면 말하기 전 3초를 세. 서운하면 바로 선을 긋지 말고 “나는 이게 아팠어”를 한 번은 말해',
+ '오래 가는 처방 — 머릿속 채점표를 잠시 접고, 이번 한 번에 어땠는지만 봐. 예민함을 숨기지 말고 “나는 이런 게 편해”라고 일찍 말해 둬',
+ '오래 가는 처방 — “알아서 할게” 하고 떠나기 전에 “지금 좀 생각이 많아” 한 줄만 남겨. 생각을 다 정리하지 않아도 괜찮다고, 솔직하게 말 시작만 꺼내',
+ '오래 가는 처방 — 밤에 혼자 해석하지 말고, 그날 안에 “나 이렇게 느꼈어”를 한 번만 말해. 불안할 때일수록 상대에게 질문 하나만 하고 대답을 기다려'
+];
+
+/* --- 중심 기운 관계 5종 --- */
+const CP_GAN_INFO = {
+ 천간합:{ tag:'천간합 · 서로에게 정확히 끌리는 짝',
+   pull:'두 사람의 중심 기운이 정확히 짝을 이루는 합이야. 처음 마주쳤을 때 “왜 이 사람이 자꾸 눈에 들어오지?” 하는 느낌이 들기 쉽고, 말을 섞을수록 “이 사람은 나와 결이 맞다”는 확신이 와',
+   fight:'합이 강한 만큼 서운함도 크게 와. “우리는 잘 맞으니까 알아주겠지” 하고 말을 아끼면 상대는 오히려 “나한테 관심이 없나?” 하고 느껴. 기대가 어긋날 때 서운함이 확 커지는 게 이 짝의 약점이야',
+   keep:'“알아주겠지”를 믿지 말고 하루에 한 번은 좋은 마음을 말로 확인해 줘. 합은 노력 없이도 끌리지만, 오래 가는 건 말로 챙기는 사람의 몫이야' },
+ 천간충:{ tag:'천간충 · 정반대라서 더 궁금한 짝',
+   pull:'두 사람의 중심 기운이 정반대로 부딪히는 충이야. 첫인상은 “나랑 너무 다르다”는 놀라움인데, 그 다름이 오히려 자꾸 궁금해지게 만들어. 한 사람이 못 하는 걸 다른 사람이 해내는 걸 보면서 끌림이 깊어져',
+   fight:'말하는 방식과 생각의 순서가 정반대라 사소한 말 한마디가 서로에게 “왜 저렇게 말하지?”로 들려. 논리가 맞는 말이라도 상대에겐 차갑게 느껴질 수 있어',
+   keep:'“왜 저렇게 말하지?”를 “저 사람은 나와 다른 순서로 생각하는구나”로 바꿔 보는 거야. 다툼이 생기면 결론보다 “나는 이렇게 들렸어”를 먼저 말해 줘' },
+ 비화:{ tag:'비화 · 닮은 결이라 편한 짝',
+   pull:'두 사람의 중심 기운이 같은 결이야. 말하지 않아도 “이 사람은 나와 비슷하겠다” 싶은 편안함이 첫인상에 오고, 비슷한 농담과 취향이 통해서 금방 가까워져',
+   fight:'같은 결이라 고집도 같은 방향으로 부딪혀. 둘 다 물러서지 않으면 같은 자리에서 한참 맴돌게 돼. 그리고 닮은 점이 역효과로 “내가 싫은 점을 저 사람도 가지고 있다”로 느껴질 수 있어',
+   keep:'비슷한 점에만 기대지 말고 서로 다른 부분을 일부러 물어봐 줘. “너는 이때 기분이 어땠어?”처럼 같은 상황에서 다른 마음을 꺼내 보는 게 오래 가는 비결이야' },
+ 상생:{ tag:'상생 · 한쪽이 다른 쪽을 살려 주는 짝',
+   pull:'한 사람의 중심 기운이 다른 사람을 살려 주는 상생이야. 같이 있으면 한 사람의 기운이 다른 사람의 컨디션과 표정까지 끌어올려. “이 사람과 있으면 이상하게 기운이 나”는 말이 나오기 쉬운 조합이야',
+   fight:'살려 주는 쪽이 지칠 때가 있어. 늘 챙겨 주던 사람이 “나도 받고 싶어” 하는 순간이 오는데, 받는 데 익숙한 쪽은 그걸 놓치기 쉬워',
+   keep:'살려 주는 쪽에게도 “오늘은 내가 너를 챙길게” 하는 날을 만들어 줘. 받는 사람은 고마움을 말로 꼭 표현해 주고' },
+ 상극:{ tag:'상극 · 누르고 누르며 긴장이 도는 짝',
+   pull:'중심 기운이 서로를 누르는 상극이야. 자극이 크고 긴장감이 있어서 한 번 신경 쓰이면 좀처럼 잊히지 않는 끌림이야. “저 사람한테 자꾸 지고 싶지 않은데 자꾸 보게 돼” 같은 마음이 들기 쉬워',
+   fight:'서로의 기준으로 상대를 판단하려다 말이 날카로워지기 쉬워. 한쪽이 이기려는 순간 다른 쪽은 마음을 닫아 버려. 그리고 상대가 내 속도를 맞춰 주길 바라는데 서로의 속도가 정반대인 경우가 많아',
+   keep:'이기는 대화를 멈추고 “우리는 다르게 생겼으니 다르게 말하는구나”를 인정해 줘. 상극은 끌림이 큰 만큼, 규칙만 있으면 누구보다 오래 가는 짝도 될 수 있어' }
+};
+
+/* --- 애정 자리(일지) 관계 8종 --- */
+const CP_JI_INFO = {
+ 육합:{ tag:'육합 · 붙으면 떨어지기 어려운 애정 자리',
+   pull:'두 사람의 애정 자리끼리 서로를 정확히 붙잡는 육합이야. 가까워지는 속도가 빠르고, 옆에 있으면 “여기 있어야 할 것 같다”는 느낌이 들어. 헤어져 있을 때도 상대의 하루가 궁금해지는 결이야',
+   fight:'서로에게 너무 익숙해지면 “당연한 사이”가 돼서 고마움을 잊기 쉬워. 이 결은 상대가 옆에 없는 시간을 더 불안해하고, 사소한 연락 지연에 큰 서운함을 느낄 수 있어',
+   keep:'익숙함 속에서도 한 달에 한 번은 새로 해 보는 데이트를 만들어 줘. 그리고 “있어 줘서 고마워”를 표현하는 날을 정해 두면 끈끈함이 지치지 않아' },
+ 삼합:{ tag:'삼합 · 같은 방향으로 나란히 걷는 애정 자리',
+   pull:'애정 자리가 같은 방향으로 흐르는 삼합이야. 취향과 목표가 자연스럽게 겹쳐서 함께 계획하는 일이 즐거워. “우리 앞으로 이렇게 하면 좋겠다”는 얘기가 잘 통하는 사이야',
+   fight:'방향이 같아서 문제가 없어 보이지만, 둘 다 같은 속도를 원해서 누가 먼저 지치거나 양보하는 일이 없을 수 있어. 같은 길을 걷는 만큼 서로의 피로를 눈치채기 어려운 것도 약점이야',
+   keep:'함께 가는 길에서 한 걸음씩 속도를 확인해 줘. 큰 목표만 보지 말고 오늘 하루의 기분을 묻는 말을 아끼지 않아' },
+ 동일:{ tag:'동일 · 닮은 결의 애정 자리',
+   pull:'두 사람의 애정 자리가 같은 글자야. 닮은 결이라 편안하고 “내가 아는 그 느낌”이 통하는 사이야. 친구처럼 편하게 지내다가 어느새 서로가 없으면 허전한 사이가 돼',
+   fight:'같은 곳에서 같이 막혀. 둘 다 싫은 건 싫다고 하니 한쪽이 양보하지 않으면 대화가 제자리를 맴돌게 돼. 그리고 서로가 닮아서 “내가 이렇게 하니까 너도 알겠지” 하는 기대가 어긋나면 서운함이 커져',
+   keep:'닮은 점을 즐기되 각자만의 시간과 친구를 꼭 남겨 둬. 서로 다른 걸 한 가지씩 배워 오면 대화가 더 풍부해져' },
+ 무난:{ tag:'무난 · 잔잔하게 흐르는 애정 자리',
+   pull:'애정 자리가 부딪힘 없이 잔잔하게 흐르는 사이야. 첫인상은 큰 불꽃이 아니지만 시간을 두고 가까워질수록 편안함이 커져. “이 사람과는 오래 볼 수 있겠다”는 안정감이 가장 큰 끌림이야',
+   fight:'잔잔한 만큼 감정 표현도 잔잔해서 서로 “관심이 식었나?” 하고 느낄 수 있어. 큰 다툼은 적지만 작은 서운함을 말하지 않고 넘기다 거리가 멀어지기 쉬워',
+   keep:'잔잔함 속에 작은 설렘을 일부러 넣어 줘. 한 달에 한 번 평소와 다른 코스로 데이트하고, 서운한 건 그날 안에 한 줄로 말해' },
+ 충:{ tag:'충 · 정면으로 부딪히는 애정 자리',
+   pull:'애정 자리가 정면으로 부딪히는 충이야. 끌림이 강한 만큼 긴장도 큼직해. “저 사람이 자꾸 신경 쓰인다”에서 시작해 한 번 가까워지면 더 이상 남의 일처럼 보이지 않는 사이야',
+   fight:'생활 방식과 생각의 결이 정반대인 순간들이 보여. 약속 시간·정리 정돈·돈 쓰는 방식처럼 작은 일에서 자주 어긋나고, 그때마다 “저 사람은 나랑 다르다”가 크게 다가와',
+   keep:'다름을 “고칠 것”이 아니라 “다른 것”으로 인정해 줘. 다툼이 생기면 그날 결론을 내지 말고 하루를 두고 다시 얘기하는 규칙 하나만 정해요' },
+ 형:{ tag:'형 · 서로를 다듬는 애정 자리',
+   pull:'애정 자리가 서로를 다듬는 형이야. 서로에게 “이건 좀 고쳐 주면 좋겠다” 싶은 부분이 눈에 보여서 자꾸 신경 쓰이는데, 그게 곧 서로를 성장시키는 끌림이야. “저 사람이 있어서 내가 좋아졌다”는 말이 나오기 쉬운 사이야',
+   fight:'서로에게 잔소리가 늘면 “사랑”이 “채점”으로 변해. 작은 지적이 쌓이면 자존심 싸움이 되고, 둘 다 물러서지 않아 한동안 냉랭해질 수 있어',
+   keep:'잔소리를 “제안”으로 바꿔 줘. “넌 왜 그래” 대신 “나는 이게 편했어”로 말하고, 지적 하나를 하면 칭찬 두 개를 꼭 붙여' },
+ 파:{ tag:'파 · 작은 약속이 어긋나기 쉬운 애정 자리',
+   pull:'애정 자리가 어긋나기 쉬운 파야. 작은 약속이 자주 어긋나서 “왜 이럴까” 싶지만, 그만큼 서로를 맞춰 가는 재미가 있어. 미리 맞춰 두면 누구보다 유연한 사이가 될 수 있어',
+   fight:'약속 시간·연락 타이밍이 어긋나면 서운함이 커져. “알겠어” 한마디로 넘기면 상대는 “포기했구나”로 느껴서 작은 어긋남이 큰 벽이 되기 쉬워',
+   keep:'약속은 “시간·장소·할 일” 세 가지만 문자로 남겨 두고, 갑자기 못 지키게 되면 바로 연락해. 어긋남을 “원인” 대신 “다음엔 어떻게”로 얘기해' },
+ 해:{ tag:'해 · 말이 서로 다르게 옮겨지기 쉬운 애정 자리',
+   pull:'애정 자리가 서로에게 다르게 옮겨지기 쉬운 해야. 대화를 많이 나누면 누구보다 깊이 이해하게 되는 사이야. 처음엔 “표현이 비슷하다” 싶다가도 대화를 나누다 보면 상대의 다른 면을 새로 발견하듯 매력에 빠져들어',
+   fight:'말이 잘못 옮겨지면 오해가 생기기 쉬워. “전해 들은 얘기”가 사실인 것처럼 번져서 서로가 서로를 다르게 이해할 수 있어. 그리고 말하지 않은 걸 추측하게 되는 순간이 있어',
+   keep:'오해가 생기면 추측하지 말고 당사자에게 바로 물어봐. “누가 그렇게 말했어?”보다 “나는 이렇게 들었어, 네 생각은 어때?”로 확인해 줘' }
+};
+
+/* --- 띠(년지)·생활 자리(월지) 관계 --- */
+const CP_YEAR_INFO = {
+ 육합:{ tag:'띠 육합 · 아무 말 없이도 편해지는 바탕', note:'두 사람의 태어난 해 자리가 서로를 붙잡는 육합이야. 처음부터 서로의 분위기를 편하게 받아들이게 돼' },
+ 삼합:{ tag:'띠 삼합 · 같은 방향으로 잘 어울리는 바탕', note:'태어난 해 자리가 같은 방향으로 흐르는 삼합이야. 취향과 리듬이 비슷해서 함께 어울리는 자리가 편해' },
+ 동일:{ tag:'띠 동일 · 닮은 바탕의 인연', note:'태어난 해 자리가 같은 글자야. 닮은 점이 많아 편하지만 고집이 겹치면 한 걸음씩 물러서는 여유가 필요해' },
+ 무난:{ tag:'띠 무난 · 잔잔하게 흐르는 바탕', note:'태어난 해 자리가 부딪힘 없이 무난해. 극적인 끌림보다 시간을 두고 편해지는 바탕이야' },
+ 충:{ tag:'띠 충 · 정면으로 부딪히는 인연', note:'태어난 해 자리가 정면으로 부딪히는 충이야. 끌림도 크지만 살아온 환경과 익숙한 생활 방식이 정반대인 순간이 보여' },
+ 형:{ tag:'띠 형 · 서로를 다그치게 되는 인연', note:'태어난 해 자리가 서로를 다그치는 형이야. 서로에게 “이거 고쳐 줘” 하는 마음이 커져 잔소리가 늘기 쉬워' },
+ 파:{ tag:'띠 파 · 약속이 어긋나기 쉬운 인연', note:'태어난 해 자리가 작은 약속이 어긋나기 쉬운 파야. 시간 약속과 연락을 한 번 더 챙기면 괜찮아' },
+ 해:{ tag:'띠 해 · 오해가 끼기 쉬운 인연', note:'태어난 해 자리가 말이 잘못 옮겨지기 쉬운 해야. 전해 들은 말보다 직접 확인하는 게 좋아' }
+};
+const CP_MONTH_INFO = {
+ 육합:{ tag:'생활 육합 · 리듬이 서로를 붙잡아 주는 결', note:'생활 리듬이 서로를 붙잡아 줘 — 함께 보내는 시간이 편하게 맞아떨어져' },
+ 삼합:{ tag:'생활 삼합 · 리듬이 같은 방향인 결', note:'생활 리듬이 같은 방향이야 — 함께 계획하면 일이 술술 풀려' },
+ 동일:{ tag:'생활 동일 · 리듬이 닮은 결', note:'생활 리듬이 닮아 있어 — 편하지만 둘 다 같은 방식만 고집하지는 않게' },
+ 무난:{ tag:'생활 무난 · 리듬이 잔잔한 결', note:'생활 리듬은 무난한 결 — 서로의 생활 방식을 조금씩 배워 가면 좋아' },
+ 충:{ tag:'생활 충 · 리듬이 정반대인 순간이 있는 결', note:'생활 리듬이 정반대인 순간이 있어 — 아침형·저녁형, 정리하는 방식이 달라 자주 부딪힐 수 있어' },
+ 형:{ tag:'생활 형 · 리듬에서 서로를 다그치기 쉬운 결', note:'생활 리듬에서 서로를 다그치기 쉬워 — “이렇게 해야 해”보다 “나는 이렇게 편했어”로 말해' },
+ 파:{ tag:'생활 파 · 리듬이 어긋나기 쉬운 결', note:'생활 리듬이 어긋나기 쉬워 — 시간 약속과 집안일 나누기를 말로 정해 두면 좋아' },
+ 해:{ tag:'생활 해 · 리듬에서 말이 잘못 옮겨지기 쉬운 결', note:'생활 리듬에서 말이 잘못 옮겨지기 쉬워 — 물어보지 않고 추측하지 않기' }
+};
+const CP_REL_WORD = {
+ 육합:'서로 붙잡는 결', 삼합:'같은 방향으로 모이는 결', 동일:'닮은 결', 무난:'잔잔한 결',
+ 충:'부딪히는 결', 형:'서로를 다그치는 결', 파:'어긋나기 쉬운 결', 해:'오해가 끼기 쉬운 결'
+};
+const CP_LOCKED_BLUR = {
+ 1:'두 사람의 중심 기운과 애정 자리가 어떻게 끌리는지, 첫눈에 자석처럼 당기는 포인트를 하나씩 풀어 줄게요. …',
+ 2:'두 사람이 사랑을 표현하는 방식과 카톡·데이트 온도차, 겉으로 보이는 말과 속마음의 차이를 짚어 줄게요. …',
+ 3:'두 사람이 부딪히는 지점과 화났을 때 나오는 패턴, 절대 피해야 할 말과 화해 법칙. …',
+ 4:'2027년 12개월 중 두 사람에게 가장 달달한 달과 조심할 달, 달마다의 궁합 흐름. …',
+ 5:'오래 가는 커플을 위한 홍연의 맞춤 처방전 — 두 사람만의 약속과 한 해의 지침. …'
+};
+
+/* --- 커플 궁합 텍스트 조립 --- */
+function coupleKeyword(c){
+  const s = c.stem.t, d = c.day.t;
+  if(s === '천간합' && (d === '육합' || d === '삼합')) return '서로가 서로에게 끌려오는 운명의 짝';
+  if(s === '천간합') return '첫눈에 마음이 움직이는 자석 같은 끌림';
+  if(d === '육합') return '붙으면 떨어지기 아까운 인연';
+  if(d === '삼합') return '같은 방향으로 나란히 걷는 사이';
+  if(d === '충' || s === '천간충') return '부딪칠수록 더 선명해지는 자석 같은 사이';
+  if(s === '상생' && (d === '동일' || d === '무난')) return '한쪽이 다른 쪽을 살려 주는 편안한 짝';
+  if(d === '동일') return '닮아서 편하지만 같은 곳에서 막히기도 하는 사이';
+  if(s === '상극' || d === '형' || d === '파' || d === '해') return '가까울수록 조심해야 오래 가는 인연';
+  return '잔잔하게 오래 가는 편안한 사이';
+}
+function cpTempGapTxt(c, aN, bN){
+  const g = c.gap;
+  if(g <= 8) return `${aN} ${c.myTemp}도 · ${bN} ${c.theirTemp}도 — 온도차 ${g}도. 거의 같은 온도의 두 사람이라 좋을 때는 누구보다 잘 통하지만, 둘 다 식었을 때 같이 조용해질 수 있어. 그럴 땐 한 사람이 먼저 “오늘 어땠어?”를 꺼내 줘.`;
+  if(g <= 18) return `${aN} ${c.myTemp}도 · ${bN} ${c.theirTemp}도 — 온도차 ${g}도. 적당히 다른 온도라서 한쪽이 데워 주고 한쪽이 가라앉혀 주는 게 가능한 사이야. 다만 상대가 지칠 때 “왜 나만큼 안 해?”라고 비교하지는 말기.`;
+  const hot = c.myTemp > c.theirTemp ? aN : bN;
+  const cool = c.myTemp > c.theirTemp ? bN : aN;
+  return `${aN} ${c.myTemp}도 · ${bN} ${c.theirTemp}도 — 온도차 ${g}도, 꽤 다른 온도의 두 사람이야. ${hot} 쪽이 먼저 데우고 ${cool} 쪽이 식히는 날이 많아. ${cool} 쪽이 조용할 때는 마음이 식은 게 아니라 충전 중이라고 생각해 주면 좋아.`;
+}
+function cpSweetLine(x, cs){
+  const aN = cpMyName(), bN = cpName();
+  const bits = [];
+  if(x.hapMe) bits.push(`${aN}의 중심 기운과 달의 기운이 짝을 이루는 달`);
+  if(x.hapThem) bits.push(`${bN}의 중심 기운과 달의 기운이 짝을 이루는 달`);
+  if(x.rMe.t === '육합' || x.rMe.t === '삼합') bits.push(`${aN}의 애정 자리가 달의 기운을 힘 있게 받는 달`);
+  if(x.rThem.t === '육합' || x.rThem.t === '삼합') bits.push(`${bN}의 애정 자리가 달의 기운을 힘 있게 받는 달`);
+  if(x.isDohwa) bits.push('사람을 끄는 기운이 도는 달');
+  if(!bits.length) bits.push('두 사람의 기운이 잔잔하게 맞물리는 달');
+  return bits.join(' · ');
+}
+function cpSweetAdvice(x){
+  if(x.hapMe || x.hapThem) return '서로의 중심 기운이 달의 기운과 짝을 이루는 달이니, 그동안 못 했던 진심을 꺼내 보기 좋아.';
+  if(x.isDohwa) return '사람을 끄는 기운이 도는 달이니, 평소보다 사진 한 장·향수 한 번·옷차림 하나를 더 신경 써 봐.';
+  return '두 사람의 애정 자리가 편안하게 받아 주는 달이니, 짧은 여행이나 하루 데이트를 잡아 둬.';
+}
+function cpWarnLine(x, cs){
+  const aN = cpMyName(), bN = cpName();
+  const bits = [];
+  if(['충', '형', '파', '해'].indexOf(x.rMe.t) >= 0) bits.push(`${aN}의 애정 자리가 달의 기운과 ${CP_REL_WORD[x.rMe.t]}이라 예민해지기 쉬워`);
+  if(['충', '형', '파', '해'].indexOf(x.rThem.t) >= 0) bits.push(`${bN}의 애정 자리가 달의 기운과 ${CP_REL_WORD[x.rThem.t]}이라 지치기 쉬워`);
+  if(x.hapMe || x.hapThem) bits.push('반대로 중심 기운은 짝을 이루는 달이라, 말로 잘 풀면 오히려 가까워질 수 있어');
+  if(!bits.length) bits.push('두 사람 모두 기운이 잔잔하게 가라앉는 달이라 컨디션이 처지기 쉬워');
+  return bits.join(', ');
+}
+function cpWarnRule(x){
+  const badMe = ['충', '형', '파', '해'].indexOf(x.rMe.t) >= 0;
+  const badThem = ['충', '형', '파', '해'].indexOf(x.rThem.t) >= 0;
+  if(badMe && badThem) return '두 사람 모두 예민해지기 쉬운 달이야. 큰 결정·이별 선언·밤늦은 감정 연락을 하루만 미뤄 두고, 다툼이 생기면 그날 결론 내지 말고 다음 날 다시 얘기해.';
+  if(badMe || badThem) return '한 사람이 예민해지기 쉬운 달이야. “오늘은 좀 지쳤어”를 먼저 말하고, 중요한 얘기는 다음 주로 미뤄 둬.';
+  return '일정이 바쁘고 마음이 정신없어지기 쉬운 달이야. 주말 한 끼는 꼭 함께 앉아 먹기로 약속해.';
+}
+
+/* --- 상태 · 저장 --- */
+function loadCoupleForm(){
+  cpForm.name = gs(CP_LS.name, '');
+  cpForm.date = gs(CP_LS.date, '');
+  cpForm.time = gs(CP_LS.time, '12:00');
+  cpForm.noTime = gs(CP_LS.noTime, '0') === '1';
+  cpForm.gender = gs(CP_LS.gender, form.gender === 'F' ? 'M' : 'F');
+}
+function persistCoupleForm(){
+  ss(CP_LS.name, cpForm.name); ss(CP_LS.date, cpForm.date); ss(CP_LS.time, cpForm.time);
+  ss(CP_LS.noTime, cpForm.noTime ? '1' : '0'); ss(CP_LS.gender, cpForm.gender);
+}
+function readCoupleForm(){
+  cpForm.name = (($('cName') && $('cName').value) || '').trim();
+  cpForm.date = ($('cDate') && $('cDate').value) || '';
+  cpForm.time = ($('cTime') && $('cTime').value) || '12:00';
+  cpForm.noTime = !!($('cNoTime') && $('cNoTime').checked);
+}
+function buildCoupleState(){
+  if(!state.p || !cpForm.date) return null;
+  const them = buildSajuFrom({ date: cpForm.date, time: cpForm.time, noTime: cpForm.noTime, gender: cpForm.gender, cal:'solar', leap:false });
+  if(!them) return null;
+  const c = calcCoupleCompat(state.saju, them);
+  const cal = buildCoupleCalendar(state.saju, them);
+  return { them, c, cal };
+}
+
+/* --- 커플 섹션 렌더 --- */
+function cpShell(num, ck, title, bodyHtml, locked){
+  return `<article class="chapter cp-chapter${locked ? ' locked' : ''}" id="cpch${num}">
+    <div class="chapter-head">
+      <div class="chapter-num">${num < 10 ? '0' + num : String(num)}</div>
+      <div class="ct"><p class="ck">${ck}</p><h3>${title}</h3></div>
+    </div>
+    <div class="chapter-body">${bodyHtml}</div>
+  </article>`;
+}
+function cpLockedBody(num){
+  const blur = CP_LOCKED_BLUR[num] || '이 궁합 리포트는 추가 복채를 확인하면 열려요. …';
+  return `<div class="locked-blur" aria-hidden="true"><p>${blur}</p><p>${blur}</p><p>${blur.slice(0, 46)}…</p></div>
+    <div class="lock-overlay">
+      <span class="lock-badge">🔒 궁합 ${num}장 잠금</span>
+      <p>추가 복채를 확인하면 궁합 5장이 모두 열려요.</p>
+      <button class="btn gold js-cp-pay" type="button">궁합 5장 열기 · ${won(PAYMENT_CONFIG.couple.price)}</button>
+    </div>`;
+}
+function coupleHeadHtml(){
+  return `<div class="cp-head">
+      <p class="sec-kicker">💞 COUPLE COMPATIBILITY · 추가 복채 리포트</p>
+      <h2 class="sec-title">💞 두 사람 커플 궁합</h2>
+      <p class="sec-desc">상대의 이름(애칭)과 생년월일을 넣어 봐. 두 사람의 궁합 점수 · 한 줄 키워드 · 에너지 온도차는 <b>무료</b>, 끌림의 이유부터 2027 월별 흐름·처방전까지 <b>5장</b>은 추가 복채를 확인하면 열려.</p>
+    </div>`;
+}
+function coupleFormHtml(){
+  const g = cpForm.gender;
+  return `<div class="form-card cp-form">
+      <p class="form-title">상대의 정보를 알려줘.</p>
+      <p class="form-sub">이름(애칭)·생년월일·태어난 시간이면 충분해. 입력한 정보는 이 브라우저에만 저장돼.</p>
+      <div class="field">
+        <label class="flabel" for="cName">상대방 이름 (또는 애칭 · 선택)</label>
+        <input type="text" id="cName" maxlength="16" placeholder="홍연이 불러줄 애칭" autocomplete="off" value="${esc(cpForm.name)}">
+      </div>
+      <div class="field">
+        <label class="flabel" for="cDate">상대의 생년월일</label>
+        <input type="date" id="cDate" min="1901-01-01" max="2025-12-31" value="${esc(cpForm.date)}">
+      </div>
+      <div class="field">
+        <label class="flabel" for="cTime">상대가 태어난 시간</label>
+        <input type="time" id="cTime" value="${esc(cpForm.time)}"${cpForm.noTime ? ' disabled' : ''}>
+        <label class="check"><input type="checkbox" id="cNoTime"${cpForm.noTime ? ' checked' : ''}> 태어난 시간을 몰라요 (정오 기준으로 계산)</label>
+      </div>
+      <div class="field">
+        <span class="flabel">상대의 성별</span>
+        <div class="seg" id="cGender" role="group" aria-label="상대 성별 선택">
+          <button type="button" data-v="F"${g === 'F' ? ' class="on"' : ''}>여성</button>
+          <button type="button" data-v="M"${g === 'M' ? ' class="on"' : ''}>남성</button>
+        </div>
+      </div>
+      <button class="btn primary" id="cSubmit" type="button">궁합 보기 · 무료 맛보기</button>
+      <p class="privacy">상대의 정보도 이 브라우저에만 저장되고 서버로 전송되지 않아.</p>
+    </div>`;
+}
+function coupleTeaserHtml(cs){
+  const c = cs.c, me = state.saju, th = cs.them;
+  const aN = cpMyName(), bN = cpName();
+  const myEl = GAN_EL[me.dStem], thEl = GAN_EL[th.dStem];
+  return `<div class="cp-teaser" id="coupleTeaser">
+      <p class="cp-kicker">궁합 무료 맛보기 · 1번 요약</p>
+      <div class="cp-score-row">
+        <div class="cp-score"><strong>${c.score}</strong><span>점</span></div>
+        <div class="cp-grade"><b>${c.grade}</b><p>${c.sub}</p></div>
+      </div>
+      <p class="cp-keyword">“${coupleKeyword(c)}”</p>
+      <div class="cp-pair">
+        <span class="cp-person"><b>${aN}</b> ${GAN[me.dStem]}(${EL[myEl]}) 중심 기운</span>
+        <span class="cp-vs">×</span>
+        <span class="cp-person"><b>${bN}</b> ${GAN[th.dStem]}(${EL[thEl]}) 중심 기운</span>
+      </div>
+      ${meterHtml('끌림 온도', c.pull, ['잔잔', '끌림', '강한 끌림'])}
+      ${meterHtml('대화 온도', c.talk, ['조용', '통함', '잘 통함'])}
+      ${meterHtml('생활 리듬', c.rhythm, ['느림', '보통', '빠름'])}
+      <div class="cp-temp-box">
+        <div class="cp-temp-title">두 사람 에너지 온도차</div>
+        <div class="cp-temp-row"><span class="cp-tn">${aN}</span><div class="cp-temp-track"><i style="width:${c.myTemp}%"></i></div><b>${c.myTemp}도</b></div>
+        <div class="cp-temp-row"><span class="cp-tn">${bN}</span><div class="cp-temp-track"><i style="width:${c.theirTemp}%"></i></div><b>${c.theirTemp}도</b></div>
+        <p class="cp-temp-line">${cpTempGapTxt(c, aN, bN)}</p>
+      </div>
+      <p class="cp-free-note">여기까지가 무료야. 아래 5장에서는 첫인상과 끌림의 이유, 사랑 표현과 속마음 차이, 싸움 패턴과 화해 법칙, 2027 월별 궁합 흐름, 오래 가는 처방전을 이어서 풀어 줄게.</p>
+    </div>`;
+}
+function coupleChaptersHtml(cs, unlocked){
+  const defs = [
+    [1, 'COUPLE CHAPTER 1 · 첫인상과 끌림', '첫인상과 끌림의 이유 —<br>우리가 자석처럼 끌리는 포인트', cpCh1Html],
+    [2, 'COUPLE CHAPTER 2 · 표현과 속마음', '사랑 표현 방식과 속마음 차이 —<br>카톡·데이트 온도차', cpCh2Html],
+    [3, 'COUPLE CHAPTER 3 · 갈등과 화해', '싸울 때 패턴과 절대 피해야 할 말 —<br>갈등 포인트 & 화해 법칙', cpCh3Html],
+    [4, 'COUPLE CHAPTER 4 · 2027 월별 궁합', '2027년 두 사람의 월별 궁합 흐름 —<br>가장 달달한 달 vs 조심할 달', cpCh4Html],
+    [5, 'COUPLE CHAPTER 5 · 오래 가는 처방전', '오래 가는 커플을 위한<br>홍연의 맞춤 연애 처방전', cpCh5Html]
+  ];
+  let html = '';
+  for(let i = 0; i < defs.length; i++){
+    const d = defs[i];
+    html += cpShell(d[0], d[1], d[2], unlocked ? d[3](cs) : cpLockedBody(d[0]), !unlocked);
+  }
+  return html;
+}
+function coupleUnlockCtaHtml(){
+  const cc = PAYMENT_CONFIG.couple;
+  return `<div class="unlock-cta cp-cta" id="cpUnlockCta">
+      <p class="kicker">COUPLE REPORT · 궁합 5장</p>
+      <h3>두 사람의 궁합,<br><span>5장</span>으로 끝까지 볼래?</h3>
+      <p class="uc-desc">첫인상과 끌림의 이유 · 사랑 표현과 속마음 차이 · 싸움 패턴과 화해 법칙 · 2027 월별 궁합 흐름 · 오래 가는 커플 처방전까지.</p>
+      <div class="uc-price"><s>${won(cc.originalPrice)}</s><strong>${won(cc.price)}</strong><em>-${won(cc.discount)}</em></div>
+      <p class="uc-promo">${esc(cc.promoLabel)} · ${esc(cc.promoPeriod)}</p>
+      <button class="btn primary js-cp-pay" type="button">커플 궁합 5장 열기 · ${won(cc.price)}</button>
+      <p class="uc-note">본편 20장 + 궁합 5장 풀세트는 함께 이체 시 ${won(cc.bundlePrice)} — 통합 열람코드 하나로 한 번에 열려요.</p>
+    </div>`;
+}
+
+/* --- 커플 궁합 5장 본문 --- */
+function cpCh1Html(cs){
+  const c = cs.c, me = state.saju, th = cs.them;
+  const aN = cpMyName(), bN = cpName();
+  const myStem = GAN[me.dStem], thStem = GAN[th.dStem];
+  const myEl = GAN_EL[me.dStem], thEl = GAN_EL[th.dStem];
+  const gi = CP_GAN_INFO[c.stem.t] || CP_GAN_INFO['비화'];
+  const di = CP_JI_INFO[c.day.t] || CP_JI_INFO['무난'];
+  const yi = CP_YEAR_INFO[c.year.t] || CP_YEAR_INFO['무난'];
+  const mi = CP_MONTH_INFO[c.month.t] || CP_MONTH_INFO['무난'];
+  return `<div class="cblock">
+      <span class="ckicker">두 사람 한눈에 보기</span>
+      <h4>${aN} × ${bN} — ${c.grade} ${c.score}점</h4>
+      <p>${aN}의 중심 기운은 <b>${myStem}(${EL[myEl]})</b>, ${bN}의 중심 기운은 <b>${thStem}(${EL[thEl]})</b>야. ${c.sub}. 첫 만남부터 지금까지의 끌림을 네 갈래로 나눠서 읽어 줄게.</p>
+      <div class="md-row"><span class="k">중심 기운<br>${myStem} × ${thStem}</span><span class="v"><b>${gi.tag}</b><br>${gi.pull}.</span></div>
+      <div class="md-row"><span class="k">애정 자리<br>${ZHI[me.dBranch]} × ${ZHI[th.dBranch]}</span><span class="v"><b>${di.tag}</b><br>${di.pull}.</span></div>
+      <div class="md-row"><span class="k">띠(년지)<br>${me.animal} × ${th.animal}</span><span class="v"><b>${yi.tag}</b><br>${yi.note}.</span></div>
+      <div class="md-row"><span class="k">생활 자리<br>${ZHI[me.mBranch]} × ${ZHI[th.mBranch]}</span><span class="v"><b>${mi.tag}</b><br>${mi.note}.</span></div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">우리가 자석처럼 끌리는 포인트</span>
+      <h4>${aN}의 첫인상과 ${bN}의 첫인상</h4>
+      <p><b>${aN}</b> — ${CP_STEM_FIRST[me.dStem]}.</p>
+      <p><b>${bN}</b> — ${CP_STEM_FIRST[th.dStem]}.</p>
+      <p><b>${aN}의 기운</b> — ${CP_EL_ATTRACT[myEl]}.</p>
+      <p><b>${bN}의 기운</b> — ${CP_EL_ATTRACT[thEl]}.</p>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">끌림이 깊어지는 이유</span>
+      <h4>${di.tag}</h4>
+      <p>${di.pull}.</p>
+      <div class="hbox"><div class="ht">끌림이 식지 않게 — 한 가지 약속</div><p>${gi.keep}.</p></div>
+      <div class="quote">“끌림은 시작일 뿐이야. ${cpMeWith()} ${cpThemSubj()} 서로를 다시 고르는 날들이 쌓일 때, 그게 사랑이 되는 거야.” — 홍연</div>
+    </div>`;
+}
+function cpCh2Html(cs){
+  const c = cs.c, me = state.saju, th = cs.them;
+  const aN = cpMyName(), bN = cpName();
+  const myEl = GAN_EL[me.dStem], thEl = GAN_EL[th.dStem];
+  const sameEl = myEl === thEl;
+  const saengRel = (saeng(myEl) === thEl || saeng(thEl) === myEl);
+  const gapKakao = sameEl
+    ? '두 사람의 카톡 리듬은 비슷한 결이야 — 서로 답장 속도를 이상하게 생각할 일은 적어. 다만 둘 다 먼저 말을 꺼리지 않으면 대화가 조용히 끊길 수 있으니, 하루에 한 번은 먼저 톡을 보내는 쪽이 되어 줘.'
+    : (saengRel
+      ? '한 사람이 말을 꺼내면 다른 사람이 받아 주는 결이야 — 표현이 적은 쪽도 답장만은 성실하게 해 줘. “바빠서 이제 봤어” 한 줄이면 충분해.'
+      : '표현 방식이 많이 다를 수 있어 — 한 사람은 길게 쓰고 한 사람은 짧게 쓰는 식이야. 짧은 답장을 “관심 없음”으로 읽지 말고, “나도 그렇게 느꼈어”처럼 한 문장을 더 붙여 주면 온도가 맞아.');
+  const gapDate = sameEl
+    ? '취향이 겹쳐서 데이트 코스를 고민할 일이 적어 — 다만 늘 같은 코스만 반복하지 말고, 한 달에 한 번은 새로운 곳을 같이 찾아가 봐.'
+    : (saengRel
+      ? `서로 다른 데이트를 반씩 나눠 봐 — 한 달에 한 번은 ${aN}의 취향대로, 다음 달은 ${bN}의 취향대로. 서로의 좋아하는 곳을 알아 가는 것만으로 데이트가 깊어져.`
+      : `데이트 스타일이 정반대에 가까워 — 한 번에 둘 다 만족시키려 하지 말고, 번갈아 가며 맞춰 주는 게 좋아. ${cpMeSubj()} 고른 날과 ${cpThemSubj()} 고른 날을 번갈아 정해 봐.`);
+  return `<div class="cblock">
+      <span class="ckicker">두 사람의 사랑 표현</span>
+      <h4>겉으로 보이는 표현과 속마음</h4>
+      <p><b>${aN}의 사랑 표현</b> — ${CP_EL_EXPRESS[myEl]}.</p>
+      <p><b>${aN}의 속마음</b> — ${CP_STEM_HEART[me.dStem]}.</p>
+      <p><b>${bN}의 사랑 표현</b> — ${CP_EL_EXPRESS[thEl]}.</p>
+      <p><b>${bN}의 속마음</b> — ${CP_STEM_HEART[th.dStem]}.</p>
+      <div class="hbox"><div class="ht">속마음 차이 한 줄</div>
+        <p><b>${aN}에게 필요한 것</b> — ${CP_EL_NEED[myEl]}.</p>
+        <p><b>${bN}에게 필요한 것</b> — ${CP_EL_NEED[thEl]}.</p>
+      </div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">우리 둘의 온도차 — 한눈에 보기</span>
+      <h4>${GAN[me.dStem]} 중심 기운 × ${GAN[th.dStem]} 중심 기운</h4>
+      ${meterHtml('끌림 온도', c.pull, ['잔잔', '끌림', '강한 끌림'])}
+      ${meterHtml('대화 온도', c.talk, ['조용', '통함', '잘 통함'])}
+      ${meterHtml('생활 리듬', c.rhythm, ['느림', '보통', '빠름'])}
+    </div>
+    <div class="cblock">
+      <span class="ckicker">카톡 온도차 — 말의 속도와 길이</span>
+      <h4>${aN}의 카톡 × ${bN}의 카톡</h4>
+      <p><b>${aN}</b> — ${CP_EL_KAKAO[myEl]}.</p>
+      <p><b>${bN}</b> — ${CP_EL_KAKAO[thEl]}.</p>
+      <div class="hbox"><div class="ht">카톡 온도를 맞추는 법</div><p>${gapKakao}</p></div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">데이트 온도차 — 함께 있을 때의 리듬</span>
+      <h4>${aN}의 데이트 × ${bN}의 데이트</h4>
+      <p><b>${aN}</b> — ${CP_EL_DATE[myEl]}.</p>
+      <p><b>${bN}</b> — ${CP_EL_DATE[thEl]}.</p>
+      <div class="hbox"><div class="ht">데이트를 맞추는 법</div><p>${gapDate}</p></div>
+      <div class="quote">“사랑은 말투와 속도까지 닮아 가는 거야. 서로의 카톡 한 줄, 데이트 한 번을 맞춰 가면서 ${cpMeWith()} ${bN}만의 온도가 만들어지는 거지.” — 홍연</div>
+    </div>`;
+}
+function cpCh3Html(cs){
+  const c = cs.c, me = state.saju, th = cs.them;
+  const aN = cpMyName(), bN = cpName();
+  const myEl = GAN_EL[me.dStem], thEl = GAN_EL[th.dStem];
+  const gi = CP_GAN_INFO[c.stem.t] || CP_GAN_INFO['비화'];
+  const di = CP_JI_INFO[c.day.t] || CP_JI_INFO['무난'];
+  return `<div class="cblock">
+      <span class="ckicker">두 사람이 부딪히는 지점</span>
+      <h4>${c.stem.t} · ${c.day.t} — 갈등 포인트</h4>
+      <p><b>중심 기운</b> — ${gi.fight}.</p>
+      <p><b>애정 자리</b> — ${di.fight}.</p>
+      <div class="hbox"><div class="ht">서운함이 터지는 순간</div>
+        <p><b>${aN} 쪽</b> — ${HURT_POINT[myEl]} ${HURT_FIX[myEl]}</p>
+        <p><b>${bN} 쪽</b> — ${HURT_POINT[thEl]} ${HURT_FIX[thEl]}</p>
+      </div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">화났을 때 나오는 패턴</span>
+      <h4>${aN}의 화 × ${bN}의 화</h4>
+      <p><b>${aN}</b> — ${CP_EL_ANGER[myEl]}.</p>
+      <p><b>${bN}</b> — ${CP_EL_ANGER[thEl]}.</p>
+      <p>두 사람이 동시에 화가 났을 때는 그 자리에서 결론을 내지 말고 <b>30분</b>만 멈춰 줘. 화가 식기 전에 나온 말은 대부분 진심이 아니라 상처야.</p>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">절대 피해야 할 말</span>
+      <h4>그 한마디가 마음의 문을 닫게 해</h4>
+      <ul>
+        <li><b>${aN}에게</b> — ${CP_STEM_FORBID[me.dStem]}.</li>
+        <li><b>${bN}에게</b> — ${CP_STEM_FORBID[th.dStem]}.</li>
+      </ul>
+      <p style="margin-top:8px">화가 났을 때 “너는 항상 그래”처럼 사람을 채점하는 말은 쓰지 않기로 해. 그 순간의 일 하나만 짚는 게 규칙이야.</p>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">화해 법칙 — 다툰 날의 순서</span>
+      <h4>${cpMeWith()} ${cpThemSubj()} 빨리 풀리는 방법</h4>
+      <ul>
+        <li><b>${aN}에게</b> — ${CP_EL_SOOTHE[myEl]}.</li>
+        <li><b>${bN}에게</b> — ${CP_EL_SOOTHE[thEl]}.</li>
+        <li><b>공통 규칙</b> — ${MAKEUP_RULES[0]}</li>
+        <li><b>공통 규칙</b> — ${MAKEUP_RULES[3]}</li>
+      </ul>
+      <div class="hbox"><div class="ht">다툰 뒤 3단계 규칙</div>
+        <ul style="margin-top:4px">
+          <li><b>1단계 — 멈추기</b>: 목소리가 올라가면 30분 멈춘다. 그 자리에서 결론 내지 않는다.</li>
+          <li><b>2단계 — 사실로 말하기</b>: “너는 항상 그래” 대신 “그때 그 말이 나는 서운했어”로 한 문장.</li>
+          <li><b>3단계 — 약속 하나 정하기</b>: 다음에 같은 상황이 오면 어떻게 할지 구체적으로 하나만 정한다.</li>
+        </ul>
+      </div>
+      <div class="quote">“싸움에서 이기려는 순간 둘 다 진 거야. ${cpMeWith()} ${cpThemSubj()} 지키려는 건 승부가 아니라 사이니까, 30분만 멈춰도 대부분은 풀려.” — 홍연</div>
+    </div>`;
+}
+function cpCh4Html(cs){
+  const c = cs.c, cal = cs.cal;
+  const aN = cpMyName(), bN = cpName();
+  const rowHtml = cal.rows.map(x => {
+    const isSweet = cal.sweet.indexOf(x) >= 0;
+    const isWarn = cal.warn.indexOf(x) >= 0;
+    const tag = isSweet ? '달달한 달' : (isWarn ? '조심할 달' : '흐름의 달');
+    const cls = isSweet ? 'hot' : (isWarn ? '' : 'gold');
+    return `<div class="md-row"><span class="k">${x.label}월<br>${GAN[x.ms]}${ZHI[x.mb]}</span><span class="v"><span class="tag ${cls}" style="margin-right:4px">${tag}</span><b>${x.sc}점</b> · ${aN} 쪽 ${CP_REL_WORD[x.rMe.t]} · ${bN} 쪽 ${CP_REL_WORD[x.rThem.t]}</span></div>`;
+  }).join('');
+  const sweetBoxes = cal.sweet.map((x, i) => {
+    const luck = LOVE_LUCK[ZHI_EL[x.mb]];
+    return `<div class="hbox"><div class="ht">💞 ${i + 1}번째 달달한 달 · ${x.label}월 (${x.td.m}.${x.td.d} ${TERM_NAME[x.k]} 이후) · ${x.sc}점</div>
+        <p><b>이 달의 장면</b> — ${MONTH_SCENE[x.k]}</p>
+        <p><b>두 사람에게</b> — ${cpSweetLine(x, cs)}.</p>
+        <p><b>이 달에 해볼 것</b> — ${luck.date}. 이 달의 기운에 맞는 것 하나를 골라 첫 주말에 잡아 둬.</p>
+        <p><b>한 줄 조언</b> — ${cpSweetAdvice(x)}</p>
+      </div>`;
+  }).join('');
+  const warnBoxes = cal.warn.map(x => {
+    return `<div class="hbox"><div class="ht">⚠️ 조심할 달 · ${x.label}월 (${x.td.m}.${x.td.d} ${TERM_NAME[x.k]} 이후) · ${x.sc}점</div>
+        <p><b>이 달의 분위기</b> — ${cpWarnLine(x, cs)}.</p>
+        <p><b>이 달의 규칙</b> — ${cpWarnRule(x)}</p>
+      </div>`;
+  }).join('');
+  return `<div class="cblock">
+      <span class="ckicker">2027년 두 사람의 궁합 흐름</span>
+      <h4>가장 달달한 세 달 — ${cal.sweet.map(x => x.label + '월').join(' · ')}</h4>
+      <p>2027년 한 해 동안 두 사람의 애정 자리와 달의 기운이 어떻게 맞물리는지 12개월로 읽었어. 한 해 평균 궁합 온도는 <b>${cal.avg}점</b>, 가장 달달한 달은 <b>${cal.sweet.map(x => x.label + '월(' + x.sc + '점)').join(' · ')}</b>, 조심할 달은 <b>${cal.warn.map(x => x.label + '월(' + x.sc + '점)').join(' · ')}</b>이야.</p>
+      ${meterHtml('2027 두 사람 평균 궁합 온도', cal.avg, ['잔잔', '좋음', '달달'])}
+    </div>
+    <div class="cblock">
+      <span class="ckicker">가장 달달한 달 — 이 달에 가장 가까워져</span>
+      ${sweetBoxes}
+    </div>
+    <div class="cblock">
+      <span class="ckicker">조심할 달 — 결론을 하루만 미뤄 둬</span>
+      ${warnBoxes}
+    </div>
+    <div class="cblock">
+      <span class="ckicker">12개월 한눈에 보기</span>
+      <h4>달마다의 궁합 점수와 결</h4>
+      ${rowHtml}
+    </div>
+    <div class="cblock">
+      <div class="quote">“2027년의 달은 다 같은 달이 아니야. 달달한 달엔 밖으로 나오고, 조심할 달엔 결론을 하루 미뤄. 그 리듬만 지키면 한 해가 훨씬 부드러워져.” — 홍연</div>
+    </div>`;
+}
+function cpCh5Html(cs){
+  const c = cs.c, me = state.saju, th = cs.them;
+  const aN = cpMyName(), bN = cpName();
+  const myEl = GAN_EL[me.dStem], thEl = GAN_EL[th.dStem];
+  const gi = CP_GAN_INFO[c.stem.t] || CP_GAN_INFO['비화'];
+  const di = CP_JI_INFO[c.day.t] || CP_JI_INFO['무난'];
+  const yi = CP_YEAR_INFO[c.year.t] || CP_YEAR_INFO['무난'];
+  const warnFirst = cs.cal.warn[0], sweetFirst = cs.cal.sweet[0];
+  const elMsg = c.el >= 10
+    ? '서로의 빈 기운을 채워 주는 사이 — 한 사람에게 없는 기운을 다른 사람이 채워 줘서, 같이 있으면 “왜 이렇게 편하지?” 하는 느낌이 들어'
+    : (c.el >= 6
+      ? '서로의 기운이 무난하게 맞물리는 사이 — 크게 비어 있는 자리를 채워 주진 않아도, 서로의 기운이 부딪히지 않고 고르게 흘러'
+      : '서로의 기운이 겹치거나 한쪽으로 쏠린 부분이 있어 — 각자만의 시간과 휴식이 꼭 필요해. 같은 공간에 있어도 다른 걸 하는 시간을 일부러 만들어 줘');
+  return `<div class="cblock">
+      <span class="ckicker">이 커플이 오래 가는 비결 3가지</span>
+      <h4>${aN} × ${bN} — ${c.grade} ${c.score}점</h4>
+      <ul>
+        <li><b>중심 기운</b> — ${gi.keep}.</li>
+        <li><b>애정 자리</b> — ${di.keep}.</li>
+        <li><b>오행의 균형</b> — ${elMsg}.</li>
+      </ul>
+      <p style="margin-top:8px">${yi.note}.</p>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">${aN}에게 주는 처방</span>
+      <h4>${cpMeSubj()} 기억할 한 가지</h4>
+      <p>${CP_STEM_PRESCRIBE[me.dStem]}.</p>
+      <div class="hbox"><div class="ht">${aN}에게 필요한 것</div><p>${CP_EL_NEED[myEl]}.</p></div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">${bN}에게 주는 처방</span>
+      <h4>${cpThemSubj()} 기억할 한 가지</h4>
+      <p>${CP_STEM_PRESCRIBE[th.dStem]}.</p>
+      <div class="hbox"><div class="ht">${bN}에게 필요한 것</div><p>${CP_EL_NEED[thEl]}.</p></div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">매달 지킬 우리만의 세 가지 약속</span>
+      <h4>오래 가는 커플의 작은 습관</h4>
+      <ul>
+        <li><b>${aN}의 약속</b> — ${CP_PROMISE[myEl]}.</li>
+        <li><b>${bN}의 약속</b> — ${CP_PROMISE[thEl]}.</li>
+        <li><b>두 사람의 약속</b> — ${warnFirst.label}월(조심할 달)에는 어떤 결론도 하루 미루고, ${sweetFirst.label}월(달달한 달)에는 ${CP_DATE_PLAY[myEl]} 같은 데이트를 꼭 잡기.</li>
+      </ul>
+      <div class="hbox"><div class="ht">2027년 가장 달달한 달에 해볼 것</div><p>${sweetFirst.label}월 첫 주말, ${LOVE_LUCK[ZHI_EL[sweetFirst.mb]].date} — 두 사람의 취향을 반씩 섞은 데이트를 잡아 둬.</p></div>
+    </div>
+    <div class="cblock">
+      <span class="ckicker">홍연의 한마디</span>
+      <h4>${aN}, ${bN} — 두 사람에게</h4>
+      <p>${cpMeWith()} ${bN}의 사주는 <b>${c.grade}</b>, ${c.score}점이야. 잘 맞는 부분은 마음 놓고 즐기고, 부딪히는 부분은 미리 알아 둔 만큼 덜 다쳐. 오래 가는 커플은 처음부터 완벽하게 맞는 커플이 아니라, 안 맞는 곳을 미리 알아 두고 거기서 조심하는 커플이야.</p>
+      <div class="quote">“${cpMeWith()} ${bN}, 2027년엔 ${sweetFirst.label}월에 한 번 더 가까워지고 ${warnFirst.label}월엔 한 걸음 물러서는 것만 기억해. 그 두 가지만 지키면 너희 붉은 실은 한 해가 지나도 끊기지 않을 거야.” — 홍연</div>
+    </div>`;
+}
+
+function bindCouplePayTriggers(){
+  if(!document.querySelectorAll) return;
+  const nodes = document.querySelectorAll('.js-cp-pay');
+  for(let i = 0; i < nodes.length; i++){
+    const n = nodes[i];
+    if(n.__cpPayBound) continue;
+    n.__cpPayBound = true;
+    n.addEventListener('click', (e) => { if(e && e.preventDefault) e.preventDefault(); openPayModal('couple'); });
+  }
+}
+function bindCoupleEvents(){
+  const gEl = $('cGender');
+  if(gEl && gEl.querySelectorAll){
+    gEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      cpForm.gender = b.dataset.v;
+      gEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    }));
+  }
+  const nt = $('cNoTime');
+  if(nt && nt.addEventListener) nt.addEventListener('change', (e) => {
+    const cb = e && e.target ? !!e.target.checked : !!nt.checked;
+    cpForm.noTime = cb;
+    const tm = $('cTime'); if(tm) tm.disabled = cb;
+  });
+  const sb = $('cSubmit');
+  if(sb && sb.addEventListener) sb.addEventListener('click', () => submitCouple());
+  bindCouplePayTriggers();
+}
+function submitCouple(){
+  if(!state.p){ toast('먼저 내 생년월일을 넣어줘'); scrollToEl($('inputSec')); return; }
+  readCoupleForm();
+  if(!cpForm.date){ toast('상대의 생년월일을 넣어줘'); try{ if($('cDate')) $('cDate').focus(); }catch(e){} return; }
+  const cs = buildCoupleState();
+  if(!cs){ toast('그 날짜로는 계산할 수 없어요. 다시 확인해 주세요'); return; }
+  persistCoupleForm();
+  state.couple = cs;
+  renderCoupleSection(true);
+  toast('두 사람의 궁합 무료 맛보기가 열렸어요');
+}
+function renderCoupleSection(scroll){
+  const wrap = $('coupleWrap');
+  if(!wrap) return;
+  if(!state.p){ wrap.innerHTML = ''; return; }
+  state.couple = cpForm.date ? buildCoupleState() : null;
+  const cs = state.couple;
+  const unlocked = isCoupleUnlocked();
+  let html = `<section class="couple-sec" id="coupleSec">` + coupleHeadHtml() + coupleFormHtml();
+  if(cs && cs.c){
+    html += coupleTeaserHtml(cs);
+    html += `<div class="cp-chapters" id="cpChapters">${coupleChaptersHtml(cs, unlocked)}</div>`;
+    if(!unlocked) html += coupleUnlockCtaHtml();
+  } else {
+    html += `<p class="cp-empty" id="coupleEmpty">상대의 생년월일을 넣고 <b>궁합 보기</b>를 누르면 두 사람의 무료 맛보기가 열려. 5장 리포트는 추가 복채를 확인하면 열려.</p>`;
+  }
+  html += `</section>`;
+  wrap.innerHTML = html;
+  bindCoupleEvents();
+  if(scroll){
+    const t = $('coupleTeaser') || $('coupleSec');
+    if(t) scrollToEl(t);
+  }
+}
+
+/* ============================================================
    28. 렌더 — 2~20장 묶음 & 전체 결과
    ============================================================ */
 function renderChaptersWrap(p){
@@ -2990,6 +3739,7 @@ function renderResult(scroll){
   renderUnlockNote();
   $('chapter1').innerHTML = chapter1Html(p);
   renderChaptersWrap(p);
+  renderCoupleSection(false);
   updateBottomBar();
   updateTopBtn();
   if(scroll){
@@ -3002,7 +3752,8 @@ function renderResult(scroll){
 /* ============================================================
    14. 결제 · 열람코드 모달
    ============================================================ */
-function openPayModal(){
+function openPayModal(type){
+  state.payType = type === 'couple' ? 'couple' : 'ebook';
   renderPayModal();
   $('payMask').classList.add('on');
   $('payModal').classList.add('on');
@@ -3039,54 +3790,82 @@ function copyText(txt, okMsg){
 }
 function renderPayModal(){
   const cfg = PAYMENT_CONFIG;
+  const cc = cfg.couple || {};
   const lk = cfg.links || {};
   const bank = lk.bank || {};
   const dmUrl = lk.instagramDm || '';
   const accountCopy = digitsOnly(bank.account);
   const bankLine = `${esc(bank.bank)} · ${esc(bank.account)} · 예금주 ${esc(bank.holder)}`;
+  const type = state.payType === 'couple' ? 'couple' : 'ebook';
+  const isCp = type === 'couple';
+  const pk = $('payKicker'), pt = $('payTitle');
+  if(pk) pk.textContent = isCp ? 'COUPLE COMPATIBILITY · 5 CHAPTERS' : 'COMPLETE 20 CHAPTERS';
+  if(pt) pt.textContent = isCp ? '두 사람의 궁합 5장을 열어줄게.' : '전체 20장을 열어줄게.';
 
-  if(isUnlocked()){
+  const unlocked = isCp ? isCoupleUnlocked() : isUnlocked();
+  if(unlocked){
     $('payBody').innerHTML =
       `<div class="modal-item">
-        <div class="mi-name">${esc(cfg.productName)}</div>
-        <div class="mi-promo" style="margin-top:8px">열람코드 인증 완료 · 전체 20장이 열려 있어요</div>
+        <div class="mi-name">${esc(isCp ? cc.productName : cfg.productName)}</div>
+        <div class="mi-promo" style="margin-top:8px">${isCp ? '열람코드 인증 완료 · 커플 궁합 5장이 열려 있어요' : '열람코드 인증 완료 · 전체 20장이 열려 있어요'}</div>
       </div>
-      <button class="btn primary" id="goUnlockedBtn" type="button" style="margin-top:14px">${state.p ? '2장부터 이어보기' : '생년월일 넣고 보기'}</button>`;
+      <button class="btn primary" id="goUnlockedBtn" type="button" style="margin-top:14px">${isCp ? '궁합 1장부터 이어보기' : (state.p ? '2장부터 이어보기' : '생년월일 넣고 보기')}</button>`;
     const gu = $('goUnlockedBtn');
     if(gu) gu.addEventListener('click', () => {
       closePay();
-      if(state.p) scrollToEl($('ch2'));
+      if(isCp) scrollToEl($('coupleTeaser') || $('coupleSec') || $('coupleWrap'));
+      else if(state.p) scrollToEl($('ch2'));
       else scrollToEl($('inputSec'));
     });
     return;
   }
 
+  const price = isCp ? cc.price : cfg.price;
+  const orig = isCp ? cc.originalPrice : cfg.originalPrice;
+  const disc = isCp ? cc.discount : cfg.discount;
+  const pname = isCp ? cc.productName : cfg.productName;
+  const promo = isCp ? `${esc(cc.promoLabel)} · ${esc(cc.promoPeriod)}` : `${esc(cfg.promoLabel)} · ${esc(cfg.promoPeriod)}`;
+  const bundle = cc.bundlePrice || (cfg.price + (cc.price || 0));
+  const step2Desc = isCp
+    ? `${won(price)} 이체 후 아래 인스타 DM으로 입금자명 또는 이체 완료 캡처를 보내주시면 궁합 열람코드를 바로 보내드려요.`
+    : `${won(price)} 이체 후 아래 인스타 DM으로 입금자명 또는 이체 완료 캡처를 보내주시면 열람코드를 바로 보내드려요.`;
+  const step3Desc = isCp
+    ? 'DM으로 받은 궁합 열람코드를 입력하면 커플 궁합 5장이 바로 열려요. 풀세트 통합 코드라면 본편 20장까지 함께 열려요.'
+    : 'DM으로 받은 열람코드를 입력하면 전체 20장이 바로 열려요.';
+  const codePh = isCp ? '궁합 열람코드 입력' : '열람코드 입력';
+  const btnTxt = isCp ? '궁합 5장 열기' : '전체 20장 열기';
+
   $('payBody').innerHTML =
     `<div class="modal-item">
-      <div class="mi-name">${esc(cfg.productName)}</div>
-      <div class="mi-price"><s>${won(cfg.originalPrice)}</s><span><strong>${won(cfg.price)}</strong><em>-${won(cfg.discount)}</em></span></div>
-      <div class="mi-promo">${esc(cfg.promoLabel)} · ${esc(cfg.promoPeriod)}</div>
+      <div class="mi-name">${esc(pname)}</div>
+      <div class="mi-price"><s>${won(orig)}</s><span><strong>${won(price)}</strong><em>-${won(disc)}</em></span></div>
+      <div class="mi-promo">${promo}</div>
+    </div>
+    <div class="bundle-box" id="bundleBox">
+      <div class="bb-head">💞 본편 20장 + 커플 궁합 5장 풀세트</div>
+      <p class="bb-line"><b>함께 이체 시</b> <strong>${won(bundle)}</strong> <span class="bb-sub">본편 ${won(cfg.price)} + 궁합 ${won(cc.price)}</span></p>
+      <p class="bb-desc">같은 계좌로 ${won(bundle)}을 한 번에 보내고 통합 열람코드를 받으면 본편 20장과 커플 궁합 5장이 한 번에 열려요.</p>
     </div>
     <div class="pay-steps">
       <div class="pay-step">
         <div class="ps-head"><span class="ps-num">STEP 1</span><span class="ps-title">복채 이체</span></div>
         <div class="bank-box">
           <div class="bank-line" id="bankLine">${bankLine}</div>
-          <div class="bank-amount">${won(cfg.price)}</div>
+          <div class="bank-amount">${won(price)}</div>
         </div>
         <button class="btn gold pay-copy" id="bankCopyBtn" type="button" data-account="${esc(accountCopy)}">계좌번호 복사</button>
       </div>
       <div class="pay-step">
         <div class="ps-head"><span class="ps-num">STEP 2</span><span class="ps-title">입금 확인 요청</span></div>
-        <p class="ps-desc">${won(cfg.price)} 이체 후 아래 인스타 DM으로 입금자명 또는 이체 완료 캡처를 보내주시면 열람코드를 바로 보내드려요.</p>
+        <p class="ps-desc">${step2Desc}</p>
         <a class="pay-dm" id="igDmBtn" href="${esc(dmUrl)}" target="_blank" rel="noopener noreferrer">@somethingnews1110 인스타 DM 보내기</a>
       </div>
       <div class="pay-step">
         <div class="ps-head"><span class="ps-num">STEP 3</span><span class="ps-title">열람코드 입력</span></div>
-        <p class="ps-desc">DM으로 받은 열람코드를 입력하면 전체 20장이 바로 열려요.</p>
+        <p class="ps-desc">${step3Desc}</p>
         <div class="code-row">
-          <input class="code-input" id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="열람코드 입력" aria-label="열람코드">
-          <button class="btn primary code-btn" id="unlockBtn" type="button">전체 20장 열기</button>
+          <input class="code-input" id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${codePh}" aria-label="열람코드">
+          <button class="btn primary code-btn" id="unlockBtn" type="button">${btnTxt}</button>
         </div>
         <p class="code-err" id="codeErr" role="alert"></p>
       </div>
@@ -3107,21 +3886,44 @@ function submitUnlockCode(){
   const inp = $('codeInput');
   const err = $('codeErr');
   const val = inp ? inp.value : '';
-  if(checkUnlockCode(val)){
-    if(err){ err.textContent = ''; err.classList.remove('on'); }
-    state.unlock = { mode:'paid', at: new Date().toISOString().slice(0, 10), via:'code' };
-    ss(LS.unlock, JSON.stringify(state.unlock));
-    closePay();
-    if(state.p) renderResult(false);
-    updateBottomBar();
-    toast('열람코드 확인 완료 — 전체 20장이 열렸어요');
-    if(state.p) scrollToEl($('ch2'));
-  } else {
+  const g = codeGrant(val);
+  if(!g){
     if(err){
       err.textContent = '코드가 맞지 않아요. @somethingnews1110 DM으로 받은 코드를 확인해 주세요.';
       err.classList.add('on');
     }
     try{ if(inp && inp.focus) inp.focus(); }catch(e){}
+    return;
+  }
+  const cur = unlockedGrants();
+  const merged = { ebook: !!(cur.ebook || g.ebook), couple: !!(cur.couple || g.couple) };
+  state.unlock = { mode:'paid', at: new Date().toISOString().slice(0, 10), via:'code', grants: merged };
+  ss(LS.unlock, JSON.stringify(state.unlock));
+  if(state.p) renderResult(false);
+  updateBottomBar();
+  const want = state.payType === 'couple' ? 'couple' : 'ebook';
+  const covered = want === 'couple' ? merged.couple : merged.ebook;
+  if(covered){
+    if(err){ err.textContent = ''; err.classList.remove('on'); }
+    closePay();
+    let msg;
+    if(g.kind === 'all') msg = '통합 열람코드 확인 완료 — 전체 20장과 커플 궁합 5장이 열렸어요';
+    else if(want === 'couple') msg = '열람코드 확인 완료 — 커플 궁합 5장이 열렸어요';
+    else msg = '열람코드 확인 완료 — 전체 20장이 열렸어요';
+    toast(msg);
+    if(state.p){
+      if(want === 'couple') scrollToEl($('coupleTeaser') || $('coupleSec'));
+      else scrollToEl($('ch2'));
+    }
+  } else {
+    const other = want === 'couple' ? '본편 20장' : '커플 궁합 5장';
+    const mine = want === 'couple' ? '커플 궁합 5장' : '본편 20장';
+    if(err){
+      err.textContent = `코드가 확인되어 ${other}이 열렸어요. 지금 열려는 ${mine}은 그 상품 전용 열람코드(DM에서 받은 코드)를 입력해 주세요.`;
+      err.classList.add('on');
+    }
+    if(inp) inp.value = '';
+    toast(`${other}이 열렸어요`);
   }
 }
 
@@ -3255,6 +4057,7 @@ function bindSeg(el, onPick){
 function boot(){
   loadForm();
   loadUnlock();
+  loadCoupleForm();
   applyFormToUI();
 
   /* 달력 토글 */
@@ -3283,6 +4086,10 @@ function boot(){
   };
   if($('hookCta')) $('hookCta').addEventListener('click', toInput);
   if($('topBtn')) $('topBtn').addEventListener('click', toInput);
+  if($('coupleNoteBtn')) $('coupleNoteBtn').addEventListener('click', () => {
+    if(state.p){ scrollToEl($('coupleSec') || $('coupleWrap')); }
+    else { toInput(); toast('먼저 내 생년월일을 넣으면 커플 궁합을 볼 수 있어'); }
+  });
   if($('heroUnlockBtn')) $('heroUnlockBtn').addEventListener('click', () => {
     if(state.p){ openPayModal(); }
     else { toInput(); toast('먼저 생년월일을 넣으면 1장을 무료로 보여줄게'); }

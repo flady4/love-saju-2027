@@ -230,3 +230,91 @@ function calcMatch(me,them){
           pull:Math.round((g.s/30)*100), talk:Math.round(((j.s+el)/60)*100),
           rhythm:Math.round(((yb.s+yy)/20)*100)};
 }
+
+/* ============================================================
+   커플 궁합 (두 사람 정밀 계산)
+   - ganRel / jiRel 은 같은 글자끼리(a === b)를 합(천간합·육합·삼합)으로 보지 않고
+     비화 / 동일로 정확히 계산한다.
+   - 중심 기운(일간) · 애정 자리(일지) · 띠(년지) · 생활 리듬(월지) + 오행 보완 + 음양
+   ============================================================ */
+function coupleEnergyTemp(s){
+  const W = [1, 2, 0, -1, -2];      // 목 +1 · 화 +2 · 토 0 · 금 -1 · 수 -2
+  let sum = 0, cnt = 0;
+  for(let e = 0; e < 5; e++){ sum += s.counts[e] * W[e]; cnt += s.counts[e]; }
+  const mean = cnt ? sum / cnt : 0;
+  let t = Math.round(55 + mean * 16);
+  t += [3, 6, 0, -3, -6][GAN_EL[s.dStem]];   // 일간 기운 보정
+  return Math.max(10, Math.min(95, t));
+}
+function coupleElementScore(me, them){
+  let el = 5;
+  for(let e = 0; e < 5; e++){
+    if(me.counts[e] === 0 && them.counts[e] >= 2) el += 3;
+    else if(me.counts[e] === 0 && them.counts[e] === 1) el += 1;
+    if(them.counts[e] === 0 && me.counts[e] >= 2) el += 3;
+    else if(them.counts[e] === 0 && me.counts[e] === 1) el += 1;
+  }
+  for(let e = 0; e < 5; e++){
+    if(me.counts[e] >= 5 && them.counts[e] >= 2) el -= 2;
+    if(them.counts[e] >= 5 && me.counts[e] >= 2) el -= 2;
+  }
+  return Math.max(0, Math.min(14, el));
+}
+function calcCoupleCompat(me, them){
+  const stem = ganRel(me.dStem, them.dStem);       // 중심 기운 — 끌림·표현
+  const day = jiRel(me.dBranch, them.dBranch);     // 애정 자리 — 친밀·속도
+  const year = jiRel(me.yb, them.yb);              // 띠 — 바탕 인연
+  const month = jiRel(me.mBranch, them.mBranch);   // 생활 자리 — 리듬
+  const el = coupleElementScore(me, them);
+  const parity = (me.dStem % 2) === (them.dStem % 2) ? 4 : 6;
+  // 네 갈래 관계(중심 기운·애정 자리·띠·생활 자리) + 오행 보완 + 음양 → 100점 만점 환산
+  const rawScore = stem.s / 30 * 28 + day.s / 30 * 28 + year.s / 30 * 14 + month.s / 30 * 10 + el + parity;
+  let score = Math.round(20 + rawScore * 0.78);
+  score = Math.max(35, Math.min(97, score));
+  let grade, sub;
+  if(score >= 88){ grade = '천생연분'; sub = '태어난 자리부터 서로를 향해 있는 조합'; }
+  else if(score >= 78){ grade = '찰떡궁합'; sub = '부딪혀도 결국 같은 방향으로 가는 조합'; }
+  else if(score >= 68){ grade = '잘 맞는 사이'; sub = '노력한 만큼 정확히 돌아오는 조합'; }
+  else if(score >= 58){ grade = '노력이 필요한 사이'; sub = '다름을 이해하면 오래 가는 조합'; }
+  else { grade = '서로 다른 세계'; sub = '끌림은 크지만 맞춰가는 과정이 필요한 조합'; }
+  const myTemp = coupleEnergyTemp(me), theirTemp = coupleEnergyTemp(them);
+  const gap = Math.abs(myTemp - theirTemp);
+  const pull = Math.max(20, Math.min(99, Math.round((stem.s + day.s + year.s) / 90 * 100)));
+  const talk = Math.max(20, Math.min(99, Math.round((stem.s * 0.5 + month.s * 0.5 + el) / 44 * 100)));
+  const rhythm = Math.max(20, Math.min(99, Math.round((day.s + month.s * 0.5 + parity * 3) / 63 * 100)));
+  return { score, grade, sub, stem, day, year, month, el, parity,
+           myTemp, theirTemp, gap, pull, talk, rhythm };
+}
+function buildCoupleCalendar(me, them){
+  const YS27 = mod(2027 - 4, 10);
+  const W = { 육합:20, 삼합:16, 동일:6, 무난:3, 해:-6, 형:-9, 파:-8, 충:-11 };
+  const rows = [];
+  for(let k = 0; k < 12; k++){
+    const ms = mod((YS27 % 5) * 2 + 2 + k, 10);
+    const mb = (2 + k) % 12;
+    const label = (k + 1) % 12 + 1;
+    const td = termDateOf(k, 2027);
+    const rMe = jiRel(me.dBranch, mb), rThem = jiRel(them.dBranch, mb);
+    const hapMe = inPairs(GAN_HAP, me.dStem, ms), hapThem = inPairs(GAN_HAP, them.dStem, ms);
+    const isDohwa = [6, 3, 9, 0].indexOf(mb) >= 0;
+    let sc = 55 + (W[rMe.t] || 0) * 0.45 + (W[rThem.t] || 0) * 0.45;
+    if(hapMe) sc += 4;
+    if(hapThem) sc += 4;
+    if(hapMe && hapThem) sc += 4;
+    if(rMe.t === '육합' && rThem.t === '육합') sc += 5;
+    if(isDohwa) sc += 3;
+    if(rMe.t === '충' && rThem.t === '충') sc -= 4;
+    rows.push({
+      k, label, ms, mb, td, tg: tenGod(me.dStem, ms), tgThem: tenGod(them.dStem, ms),
+      rMe, rThem, hapMe, hapThem, isDohwa,
+      sc: Math.max(28, Math.min(97, Math.round(sc)))
+    });
+  }
+  const byHigh = rows.slice().sort((a, b) => b.sc - a.sc || a.k - b.k);
+  const sweet = byHigh.slice(0, 3);
+  const sweetSet = {};
+  sweet.forEach(x => { sweetSet[x.k] = true; });
+  const warn = rows.slice().sort((a, b) => a.sc - b.sc || a.k - b.k).filter(x => !sweetSet[x.k]).slice(0, 2);
+  const avg = Math.round(rows.reduce((a, x) => a + x.sc, 0) / 12);
+  return { rows, sweet, warn, avg };
+}

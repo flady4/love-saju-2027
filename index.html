@@ -226,6 +226,14 @@
       </article>
     </div>
 
+    <!-- 커플 궁합 안내 -->
+    <section class="couple-note" id="coupleNote">
+      <p class="cn-kicker">💞 ADD-ON · 두 사람 커플 궁합</p>
+      <h3>내 연애사주 아래,<br>두 사람 궁합 5장이 따로 있어.</h3>
+      <p>상대의 생년월일을 넣으면 두 사람의 <b>궁합 점수 · 한 줄 키워드 · 에너지 온도차</b>를 무료로 보여줄게. 끌림의 이유부터 싸움 패턴, 2027 월별 궁합 흐름, 오래 가는 처방전까지 <b>5장</b>은 추가 복채 <b>1,900원</b>(12월 한정 · 정가 3,900원), 본편 20장과 함께면 풀세트 <b>3,800원</b>.</p>
+      <button class="btn dashed" id="coupleNoteBtn" type="button">내 사주 먼저 보고 커플 궁합 보기</button>
+    </section>
+
     <!-- 가격 배지 -->
     <section class="price-badge" id="price">
       <div class="pb-card">
@@ -260,6 +268,14 @@
       <details>
         <summary>결제는 어떻게 하나요?</summary>
         <p>복채 1,900원(12월 한정 특가 · 정가 3,900원)은 세 단계로 보내 주세요. ① KB국민은행 097602-04-194109(예금주 김*현)로 1,900원을 계좌이체하고, ② 입금자명 또는 이체 완료 캡처를 인스타그램 @somethingnews1110 DM으로 보내주시면, ③ DM으로 받은 열람코드를 결제 모달에 입력하는 즉시 전체 20장이 열립니다. 12월 31일까지만 1,900원이고, 1월 1일부터는 정가 3,900원으로 돌아갑니다.</p>
+      </details>
+      <details>
+        <summary>커플 궁합은 어떻게 보나요?</summary>
+        <p>먼저 내 생년월일로 연애사주를 연 뒤, 결과 화면 맨 아래 ‘💞 두 사람 커플 궁합’에서 상대의 이름(애칭)·성별·생년월일·태어난 시간을 넣으면 돼요. 궁합 점수·한 줄 키워드·에너지 온도차는 무료로 열리고, 5장 리포트(첫인상과 끌림의 이유 · 사랑 표현 방식과 속마음 차이 · 싸울 때 패턴과 절대 피해야 할 말 · 2027년 월별 궁합 흐름 · 오래 가는 커플을 위한 맞춤 처방전)는 추가 복채 1,900원(12월 한정 특가 · 정가 3,900원)을 확인하면 열립니다.</p>
+      </details>
+      <details>
+        <summary>본편 20장과 커플 궁합을 함께 보려면요?</summary>
+        <p>본편 20장(1,900원)과 커플 궁합 5장(1,900원)을 함께 이체하면 풀세트 3,800원이고, 통합 열람코드 하나로 전체 20장과 커플 궁합 5장이 한 번에 열립니다. 계좌이체 후 인스타그램 @somethingnews1110 DM으로 입금자명 또는 이체 완료 캡처를 보내 주세요. 본편만 보실 때의 열람코드는 궁합 5장을 열지 않고, 궁합 전용 열람코드는 본편 20장을 열지 않습니다.</p>
       </details>
       <details>
         <summary>환불과 재열람은요?</summary>
@@ -345,6 +361,7 @@
     <div class="unlock-note hide" id="unlockNote"></div>
     <div id="chapter1"></div>
     <div id="chaptersWrap"></div>
+    <div id="coupleWrap"></div>
   </section>
 
   </main>
@@ -365,7 +382,7 @@
     <div class="modal-grab"></div>
     <div class="modal-top">
       <div>
-        <p class="mk">COMPLETE 20 CHAPTERS</p>
+        <p class="mk" id="payKicker">COMPLETE 20 CHAPTERS</p>
         <h3 id="payTitle">전체 20장을 열어줄게.</h3>
       </div>
       <button class="modal-close" id="payClose" type="button" aria-label="닫기">✕</button>
