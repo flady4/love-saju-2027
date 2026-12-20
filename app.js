@@ -8,16 +8,19 @@
 /* ============================================================
    0. 결제 설정 — 실제 결제 연결 시 여기만 바꾸면 됩니다.
    ------------------------------------------------------------
-   · price / originalPrice / discount : 화면에 표시되는 복채 금액(원)
+   · price / originalPrice / discount : 화면에 표시되는 복채 금액(원) — 12월 한정 특가 1,900원 (정가 3,900원, -2,000원)
+   · promoLabel / promoPeriod : 12월 한정 특가 배지·기간 안내 문구 (1월 이후 정가 복귀 시 함께 수정)
    · links.openchat : 카카오톡 오픈채팅 링크 (예: https://open.kakao.com/o/xxxx)
    · links.gumroad  : 검로드(Gumroad) 상품 링크
    · links.bank     : 계좌이체 정보 {bank, account, holder}
    링크를 채우면 결제 모달의 해당 버튼이 즉시 활성화됩니다.
    ============================================================ */
 const PAYMENT_CONFIG = {
-  price: 29900,
-  originalPrice: 47000,
-  discount: 17100,
+  price: 1900,
+  originalPrice: 3900,
+  discount: 2000,
+  promoLabel: '12월 한정 특가',
+  promoPeriod: '12월 31일까지만 1,900원 · 1월 1일부터 정가 3,900원',
   productName: '연애사주 2027 정미년 · 도화 신녀 홍연 [전체 5장]',
   links: {
     openchat: '',   // 예: 'https://open.kakao.com/o/xxxxxxxx'
@@ -836,6 +839,7 @@ function unlockCtaHtml(p){
     <h3>${displayName()}의 붉은 실,<br><span>다섯 장</span>으로 다 열어볼래?</h3>
     <p class="uc-desc">2027 인연이 들어오는 달 · 운명의 상대 · 악연 신호 · 개운법까지 전부.</p>
     <div class="uc-price"><s>${won(PAYMENT_CONFIG.originalPrice)}</s><strong>${won(PAYMENT_CONFIG.price)}</strong><em>-${won(PAYMENT_CONFIG.discount)}</em></div>
+    <p class="uc-promo">${esc(PAYMENT_CONFIG.promoLabel)} · ${esc(PAYMENT_CONFIG.promoPeriod)}</p>
     <button class="btn primary js-pay" data-pay type="button">전체 5장 열기 · ${won(PAYMENT_CONFIG.price)}</button>
     <p class="uc-note">정식 결제 연결 전 — 결제 모달의 ‘검수용 미리보기’로도 전체 5장을 열어볼 수 있어요.</p>
   </div>`;
@@ -1136,6 +1140,7 @@ function renderPayModal(){
     `<div class="modal-item">
       <div class="mi-name">${esc(cfg.productName)}</div>
       <div class="mi-price"><s>${won(cfg.originalPrice)}</s><span><strong>${won(cfg.price)}</strong><em>-${won(cfg.discount)}</em></span></div>
+      <div class="mi-promo">${esc(cfg.promoLabel)} · ${esc(cfg.promoPeriod)}</div>
     </div>
     <div class="pay-methods">${openchatHtml}${gumroadHtml}${bankHtml}</div>
     <p class="pay-note">${hasReady
@@ -1190,14 +1195,14 @@ function updateBottomBar(){
   if(!state.p){
     $('bbOrig').textContent = '정가 ' + won(PAYMENT_CONFIG.originalPrice);
     $('bbMain').textContent = won(PAYMENT_CONFIG.price);
-    $('bbSub').textContent = '1장 무료 공개';
+    $('bbSub').textContent = PAYMENT_CONFIG.promoLabel;
     $('bbBtn').textContent = '내 연애사주 보기';
     $('bbBtn').classList.remove('gold');
     if(info) info.classList.remove('compact');
   } else if(!unlocked){
     $('bbOrig').textContent = '정가 ' + won(PAYMENT_CONFIG.originalPrice);
     $('bbMain').textContent = won(PAYMENT_CONFIG.price);
-    $('bbSub').textContent = '1장 무료 열람 중';
+    $('bbSub').textContent = '1장 무료 열람 중 · ' + PAYMENT_CONFIG.promoLabel;
     $('bbBtn').textContent = '전체 5장 열기 · ' + won(PAYMENT_CONFIG.price);
     $('bbBtn').classList.remove('gold');
     if(info) info.classList.remove('compact');
